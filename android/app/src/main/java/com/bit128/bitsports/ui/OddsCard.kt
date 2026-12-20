@@ -46,7 +46,8 @@ internal fun OddsCard(g: Game, o: GameOdds, history: List<OddsSample>, now: Inst
             Spacer(Modifier.height(12.dp))
             // The WIN-O-METER: the chance each side wins as the market prices it, and how it's swung.
             val share = OddsHistory.share(o)
-            val frame = (now.epochSecond / 5).toInt()
+            // The LIVE light blinks on the shared frame clock (it used to ride the 5 s clock tick).
+            val frame = rememberPixelFrame(PixelClock.SLOW, running = g.state.isLive)
             // A big swing (a goal, usually): remember where the puck was and play the zoom.
             var last by remember(g.id) { mutableStateOf(share) }
             var swingFrom by remember(g.id) { mutableStateOf<Float?>(null) }
@@ -56,7 +57,8 @@ internal fun OddsCard(g: Game, o: GameOdds, history: List<OddsSample>, now: Inst
                 last = share
                 if (prev != null && share != null && kotlin.math.abs(share - prev) >= OddsMeter.BIG_SWING) {
                     swingFrom = prev
-                    for (k in 0..OddsMeter.SWING_FRAMES) { swingAge = k; kotlinx.coroutines.delay(80) }
+                    swingAge = 0
+                    pixelSteps(OddsMeter.SWING_FRAMES + 1, PixelClock.FAST) { k -> swingAge = k.coerceAtMost(OddsMeter.SWING_FRAMES) }
                     swingFrom = null
                 }
             }

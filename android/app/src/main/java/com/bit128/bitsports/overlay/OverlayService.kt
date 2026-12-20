@@ -35,7 +35,6 @@ import com.bit128.bitsports.ui.GoalSpecial
 import com.bit128.bitsports.ui.HockeyBoard
 import com.bit128.bitsports.ui.OddsMeter
 import com.bit128.bitsports.ui.TeamInk
-import com.bit128.bitsports.widget.LedBitmaps
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +51,8 @@ class OverlayService : Service() {
         private const val ACTION_STOP = "com.bit128.bitsports.overlay.STOP"
         private const val CHANNEL = "overlay"
         private const val NOTIFICATION_ID = 7_128
+        /** The app's standard board step (ui.PixelClock.STEP): a View has no Compose frame clock. */
+        private const val GOAL_STEP_MS = com.bit128.bitsports.ui.PixelClock.STEP
 
         private val _showing = MutableStateFlow<Long?>(null)
         /** The game the overlay is showing, or null. */
@@ -87,6 +88,11 @@ class OverlayService : Service() {
     private var loop: Job? = null
     private var ticker: Job? = null
     private val wm by lazy { getSystemService(WindowManager::class.java) }
+    // One bitmap each for the board and the odds strip, redrawn in place frame after frame.
+    private val boardBuffer = LedFrameBuffer(cell = 4)
+    private val oddsBuffer = LedFrameBuffer(cell = 4)
+    // Settings change rarely; read them once per poll rather than on every frame.
+    private var accent = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -159,6 +165,7 @@ class OverlayService : Service() {
                 val prev = seenGoals
                 seenGoals = goals.mapTo(HashSet()) { it.eventId }
                 detail = d
+                accent = PrefsStore(this).load().accent.toInt()
                 drawBoard()
                 startTicker()
                 foreground("${d.game.away.abbrev} ${d.game.away.score ?: 0}–${d.game.home.score ?: 0} ${d.game.home.abbrev} · ${HockeyBoard.clockText(d.game)}")
@@ -174,8 +181,8 @@ class OverlayService : Service() {
     private fun drawBoard(frame: Int = 0) {
         val d = detail ?: return
         if (takeover?.isActive == true) return
-        val input = HockeyBoard.input(d.game, PrefsStore(this).load().accent.toInt())
-        board?.setImageBitmap(LedBitmaps.render(HockeyBoard.build(input, frame), cell = 4))
+        val input = HockeyBoard.input(d.game, accent)
+        board?.let { boardBuffer.show(it, HockeyBoard.build(input, frame)) }
     }
 
     /** Power plays, the Zamboni and the heartbeat move: redraw ~8 times a second while they do. */
@@ -186,7 +193,7 @@ class OverlayService : Service() {
             while (isActive) {
                 val d = detail
                 if (d != null && HockeyBoard.input(d.game, 0).animated) drawBoard(f++)
-                delay(120)
+                delay(GOAL_STEP_MS)
             }
         }
     }
@@ -203,8 +210,8 @@ class OverlayService : Service() {
             big = true; resize()
             for (f in 0 until GoalMoments.FRAMES) {
                 val grid = GoalMoments.build(prefs.goalStyle, g.teamAbbrev, g.scorer, g.scorerTotal, f, special, before, "${g.awayScore}-${g.homeScore}")
-                board?.setImageBitmap(LedBitmaps.render(grid, cell = 4))
-                delay(120)
+                board?.let { boardBuffer.show(it, grid) }
+                delay(GOAL_STEP_MS)
             }
             big = wasBig; resize()
             takeover = null
@@ -222,7 +229,7 @@ class OverlayService : Service() {
         val share = o?.let { OddsHistory.share(it) }
         if (share == null) { odds?.visibility = View.GONE; return }
         val (ai, hi) = TeamInk.pair(d.game.away.abbrev, d.game.home.abbrev)
-        odds?.setImageBitmap(LedBitmaps.render(OddsMeter.strip(d.game.away.abbrev, d.game.home.abbrev, ai, hi, share), cell = 4))
+        odds?.let { oddsBuffer.show(it, OddsMeter.strip(d.game.away.abbrev, d.game.home.abbrev, ai, hi, share)) }
         odds?.visibility = View.VISIBLE
     }
 

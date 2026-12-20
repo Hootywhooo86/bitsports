@@ -1,7 +1,5 @@
 package com.bit128.bitsports.ui
 
-import android.media.MediaPlayer
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,11 +7,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.bit128.bitsports.R
 import com.bit128.bitsports.nhl.GoalEvent
-import kotlinx.coroutines.delay
 
 /**
  * The full-screen GOAL moment: an LED board in the style you picked, or a special one for a hat
@@ -21,15 +16,17 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun GoalMoment(goal: GoalEvent, style: String, sound: Boolean, special: GoalSpecial? = null, scoredHome: Boolean = false, onDone: () -> Unit) {
-    val context = LocalContext.current
     // Reduced motion: hold one finished frame instead of animating.
-    val still = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    val still = rememberReducedMotion()
+    val feel = rememberFeel()
+    // The horn (preloaded in a SoundPool, so it fires on the first frame) and the
+    // long-short-short-long buzz, together with the board. Tapping it away stops the horn.
+    DisposableEffect(goal.gameId, goal.eventId) {
+        val horn = feel.goal(sound)
+        onDispose { Sfx.stop(horn) }
     }
     LaunchedEffect(goal.gameId, goal.eventId) {
-        val player = if (sound) runCatching { MediaPlayer.create(context, R.raw.goal_horn)?.apply { start() } }.getOrNull() else null
-        delay(3_200)
-        player?.release()
+        pixelWait(3_200)
         onDone()
     }
     val frame = goalFrame(running = !still)
@@ -49,15 +46,12 @@ fun GoalMoment(goal: GoalEvent, style: String, sound: Boolean, special: GoalSpec
     }
 }
 
-/** A frame counter at [stepMs] a step while [running]; [loop] restarts it after a short hold. */
+/**
+ * A frame counter at [stepMs] a step while [running], on the shared frame clock; [loop] restarts
+ * it after a short hold.
+ */
 @Composable
-fun goalFrame(running: Boolean = true, loop: Boolean = false, stepMs: Long = 120): Int {
-    var frame by remember { mutableIntStateOf(0) }
-    if (running) LaunchedEffect(Unit) {
-        while (true) {
-            delay(stepMs)
-            frame = if (loop) (frame + 1) % (GoalMoments.FRAMES + 6) else frame + 1
-        }
-    }
-    return frame
+fun goalFrame(running: Boolean = true, loop: Boolean = false, stepMs: Long = PixelClock.STEP): Int {
+    val frame = rememberPixelFrame(stepMs, running)
+    return if (loop) frame % (GoalMoments.FRAMES + 6) else frame
 }
