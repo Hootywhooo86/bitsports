@@ -43,6 +43,7 @@ object WidgetBoards {
             out.owner[j] = if (g.owner[i] == 0) 0 else g.owner[i] + 10_000
         }
         out.textOwners += g.textOwners.map { it + 10_000 }
+        out.addRuns(g, 3, 3)
         return out
     }
 
@@ -115,6 +116,7 @@ object WidgetBoards {
             if (v != 0) { g.cells[(y + 18) * g.cols + x] = v; g.owner[(y + 18) * g.cols + x] = strip.owner[y * strip.cols + x] + 20_000 }
         }
         g.textOwners += strip.textOwners.map { it + 20_000 }
+        g.addRuns(strip, 0, 18)
         return g
     }
 

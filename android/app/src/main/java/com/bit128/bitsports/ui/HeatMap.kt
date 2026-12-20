@@ -60,8 +60,10 @@ object HeatMap {
     }
 
     /** [inks]: the away and home LED colours, from [TeamInk.pair]. */
-    fun draw(heat: Heat, inks: Pair<Int, Int>): LedGrid {
+    /** [smooth]: also carry the 4x picture ([drawFine]) for the smooth boards. */
+    fun draw(heat: Heat, inks: Pair<Int, Int>, smooth: Boolean = true): LedGrid {
         val g = PixelRink.copy()
+        if (smooth) g.detail = LedGrid.Detail(drawFine(heat, inks, PixelRink.W * 4, PixelRink.H * 4), 0, 0, 4)
         val (awayLed, homeLed) = inks
         val awayMax = heat.away.maxOrNull() ?: 0f
         val homeMax = heat.home.maxOrNull() ?: 0f
@@ -118,18 +120,22 @@ object HeatMap {
             g.put(x, y, c)
         }
         // Goals at half the coarse size: still the brightest thing on the ice, but finer.
-        val k = maxOf(1, (w / cw + 1) / 2)
-        heat.goals.forEachIndexed { i, (cx, cy) ->
-            val fine = LedGrid(9, 9)
-            goalMark(fine, 4, 4, if (heat.goalTeams[i]) awayLed else homeLed)
-            val ox = cx * w / cw + k / 2 - 4 * k; val oy = cy * h / ch + k / 2 - 4 * k
-            for (yy in 0 until 9) for (xx in 0 until 9) {
-                val v = fine[xx, yy]; if (v == 0) continue
-                if (v == PixelRink.OUTSIDE && g[(ox + xx * k).coerceIn(0, w - 1), (oy + yy * k).coerceIn(0, h - 1)] == PixelRink.BOARDS) continue
-                g.fill(ox + xx * k, oy + yy * k, k, k, v)
-            }
-        }
+        val k = maxOf(2, (w / cw + 1) / 2)
+        heat.goals.forEachIndexed { i, (cx, cy) -> fineGoal(g, ((cx + 0.5f) * w / cw).toInt(), ((cy + 0.5f) * h / ch).toInt(), k, if (heat.goalTeams[i]) awayLed else homeLed) }
         return g
+    }
+
+    /** [goalMark] on a fine rink, centred on ([fx], [fy]), each of its pixels [k] fine pixels. */
+    fun fineGoal(g: LedGrid, fx: Int, fy: Int, k: Int, team: Int) {
+        val mark = LedGrid(9, 9)
+        goalMark(mark, 4, 4, team)
+        val ox = fx - 4 * k - k / 2; val oy = fy - 4 * k - k / 2
+        for (yy in 0 until 9) for (xx in 0 until 9) {
+            val v = mark[xx, yy]; if (v == 0) continue
+            val px = (ox + xx * k).coerceIn(0, g.cols - 1); val py = (oy + yy * k).coerceIn(0, g.rows - 1)
+            if (v == PixelRink.OUTSIDE && g[px, py] == PixelRink.BOARDS) continue
+            g.fill(ox + xx * k, oy + yy * k, k, k, v)
+        }
     }
 
     const val GOAL = 0xFFFFD95E.toInt()

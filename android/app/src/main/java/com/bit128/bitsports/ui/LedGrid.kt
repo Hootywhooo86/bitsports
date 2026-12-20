@@ -15,6 +15,18 @@ class LedGrid(val cols: Int, val rows: Int) {
     class Detail(val grid: LedGrid, val x: Int, val y: Int, val scale: Int)
 
     /**
+     * Every piece of text, as written: the smooth renderer draws these in [FineFont] inside the
+     * same boxes the 5x7 letters take on the LEDs. [align]: 0 left, 1 centre, 2 right.
+     */
+    class TextRun(val s: String, val x: Int, val y: Int, val w: Int, val argb: Int, val scale: Int, val align: Int)
+    val runs = ArrayList<TextRun>()
+
+    /** [from]'s text, moved by ([dx], [dy]), for boards pasted into this one. */
+    fun addRuns(from: LedGrid, dx: Int = 0, dy: Int = 0) {
+        from.runs.forEach { runs += TextRun(it.s, it.x + dx, it.y + dy, it.w, it.argb, it.scale, it.align) }
+    }
+
+    /**
      * Which drawing call lit each LED (0 = none), and which calls were text. Lets a test check
      * that no letter ever touches a line, stripe, bar or another piece of text.
      */
@@ -37,17 +49,20 @@ class LedGrid(val cols: Int, val rows: Int) {
         for (yy in y until y + h) for (xx in x until x + w) put(xx, yy, argb)
     }
 
-    fun text(s: String, x: Int, y: Int, argb: Int, scale: Int = 1) {
+    fun text(s: String, x: Int, y: Int, argb: Int, scale: Int = 1) = text(s, x, y, argb, scale, 0)
+
+    private fun text(s: String, x: Int, y: Int, argb: Int, scale: Int, align: Int) {
         begin(isText = true)
         PixelFont.cells(s, x, y, scale) { cx, cy -> put(cx, cy, argb) }
+        if (s.isNotBlank()) runs += TextRun(s, x, y, PixelFont.width(s, scale), argb, scale, align)
     }
 
     /** Right-aligned so the last letter ends at [right] (inclusive). */
     fun textRight(s: String, right: Int, y: Int, argb: Int, scale: Int = 1) =
-        text(s, right - PixelFont.width(s, scale) + 1, y, argb, scale)
+        text(s, right - PixelFont.width(s, scale) + 1, y, argb, scale, 2)
 
     fun textCenter(s: String, y: Int, argb: Int, scale: Int = 1) =
-        text(s, (cols - PixelFont.width(s, scale)) / 2, y, argb, scale)
+        text(s, (cols - PixelFont.width(s, scale)) / 2, y, argb, scale, 1)
 
     /** [art] rows of palette keys; '.' is off. */
     fun sprite(art: Array<String>, x: Int, y: Int, palette: Map<Char, Int>, scale: Int = 1) {
@@ -66,6 +81,8 @@ class LedGrid(val cols: Int, val rows: Int) {
         System.arraycopy(owner, 0, g.owner, 0, cols * h)
         g.textOwners += textOwners
         g.current = current
+        g.runs += runs.filter { it.y < h }
+        g.detail = detail
         return g
     }
 

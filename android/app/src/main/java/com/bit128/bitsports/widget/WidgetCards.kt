@@ -55,6 +55,7 @@ object WidgetCards {
             if (v != 0) { g.cells[(y + yy) * g.cols + x] = v; g.owner[(y + yy) * g.cols + x] = strip.owner[yy * strip.cols + x] + 30_000 }
         }
         g.textOwners += strip.textOwners.map { it + 30_000 }
+        g.addRuns(strip, 0, y)
     }
 
     /** "IN 8H 20M", "IN 20M", "PUCK DROP". */
@@ -246,6 +247,7 @@ object WidgetCards {
             if (v != 0) { g.cells[(27 + y) * COLS + x] = v; g.owner[(27 + y) * COLS + x] = board.owner[y * board.cols + x] + 40_000 }
         }
         g.textOwners += board.textOwners.map { it + 40_000 }
+        g.addRuns(board, 0, 27)
         return g
     }
 }

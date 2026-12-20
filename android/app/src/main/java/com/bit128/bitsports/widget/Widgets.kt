@@ -49,6 +49,8 @@ class TeamWidget : AppWidgetProvider() {
 /** Score + heat map: the score over an LED rink of where each team is shooting from. */
 class RinkWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, goAsync())
+    // Resized: redraw to the new shape straight away, not at the next tick.
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = Widgets.redraw(context)
     override fun onDeleted(context: Context, ids: IntArray) = ids.forEach { WidgetPrefs(context).delete(it) }
 }
 
@@ -303,6 +305,9 @@ object Widgets {
         return WidgetCards.rowsFor(w, h)
     }
 
+    /** 4 pixels an LED, or 2 on a very tall board so the picture stays well under the update limit. */
+    private fun cellFor(rows: Int) = if (rows > 170) 2 else 4
+
     /** The rink board's rows, true to the widget's shape even when it's short (the board copes). */
     private fun rinkRows(manager: AppWidgetManager, id: Int, radio: Boolean): Int {
         val o = manager.getAppWidgetOptions(id)
@@ -333,9 +338,13 @@ object Widgets {
     /** Frames into a flipper: each LED board its own image. */
     private fun flipper(context: Context, v: RemoteViews, frames: List<com.bit128.bitsports.ui.LedGrid>, cell: Int) {
         v.removeAllViews(R.id.frames)
+        // Every frame rides in one update, which Android caps near 1 MB: halve the pixels
+        // (the launcher scales them back up) when the frames together would come close.
+        val bytes = frames.sumOf { it.cols * it.rows } * cell * cell * 2L
+        val c = if (bytes > 650_000) maxOf(2, cell / 2) else cell
         frames.forEach { g ->
             val f = RemoteViews(context.packageName, R.layout.widget_frame)
-            f.setImageViewBitmap(R.id.frame, LedBitmaps.render(g, cell = cell))
+            f.setImageViewBitmap(R.id.frame, LedBitmaps.render(g, cell = c))
             v.addView(R.id.frames, f)
         }
     }
@@ -568,9 +577,9 @@ object Widgets {
                 val opp = if (g.home.abbrev == team) g.away.abbrev else g.home.abbrev
                 val station = com.bit128.bitsports.nhl.NhlRadio.forTeam(team, PrefsStore(context).load().radioUrl)
                 val on = station.stream != null && RadioService.state.value.let { it.url == station.stream && it.status == RadioService.Status.PLAYING }
-                LiveCards.heat(g, null, rows, radioOn = on, below = UpNext.loadMeeting(context, team, opp, g.id))
+                LiveCards.heat(g, null, rows, radioOn = on, below = UpNext.loadMeeting(context, team, opp, g.id), fine = cellFor(rows))
             } else team?.let { card(context, it, g, next, games, rows.coerceAtLeast(40)) } ?: HockeyBoard.build(HockeyBoard.input(shown!!, accent))
-            v.setImageViewBitmap(R.id.board, LedBitmaps.render(board, cell = if (rows > 170) 3 else 4, dots = cfg.board == "dots"))
+            v.setImageViewBitmap(R.id.board, LedBitmaps.render(board, cell = cellFor(rows), dots = cfg.board == "dots"))
             // The matchup board carries the odds itself.
             v.setViewVisibility(R.id.odds, View.GONE)
             v.setViewVisibility(R.id.odds_strip, View.GONE)
@@ -592,7 +601,7 @@ object Widgets {
         val only = if (cfg.heat == "mine") team else null
         val station = team?.let { com.bit128.bitsports.nhl.NhlRadio.forTeam(it, PrefsStore(context).load().radioUrl) }
         val radioOn = station?.stream != null && RadioService.state.value.let { it.url == station.stream && it.status == RadioService.Status.PLAYING }
-        v.setImageViewBitmap(R.id.board, LedBitmaps.render(LiveCards.heat(g!!, d, rows, only, radioOn), cell = if (rows > 170) 3 else 4, dots = cfg.board == "dots"))
+        v.setImageViewBitmap(R.id.board, LedBitmaps.render(LiveCards.heat(g!!, d, rows, only, radioOn, fine = cellFor(rows)), cell = cellFor(rows), dots = cfg.board == "dots"))
         radioButton(context, v, team, g)
         return v
     }

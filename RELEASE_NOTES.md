@@ -1,4 +1,17 @@
-## bitsports 0.15.0 — smooth pixel rink
+## bitsports 0.16.0 — smooth pixel art everywhere
+
+- **A new pixel font on every LED board.** Scores, clocks, team names and labels are drawn in Jersey 10, a sporty pixel font, at four times the old detail: smooth, crisp letters instead of chunky 5x7 blocks. The widgets, the app's jumbotron and boards, the overlay and the notification frames all use it.
+- **Smooth pixels on every widget.** The team, scores, fantasy and rink widgets all draw edge-to-edge smooth pixels now, with a fine dither so colour gradients don't band. LED dots are still a choice on the rink widget.
+- **The fine rink in the app too.** The game screen's heat map, shot map and on-ice view use the 4x rink, with round shot marks, gold goal sparks and jerseys with crisp numbers.
+- **Crisper boards in the app.** They're drawn whole and scaled once, so there are no uneven pixels or seams, and they're much lighter to animate.
+- **New widget-picker previews** show the real smooth boards.
+- **Fixes:**
+  - The rink widget redraws as soon as you resize it.
+  - The fantasy widget no longer fails to load with three or more lists.
+  - Goal sparks stay visible on a small rink widget.
+  - Very tall widgets keep their rink lines.
+
+## From 0.15.0 — smooth pixel rink
 
 - The rink widget now draws its rink at four times the detail: thin crisp lines, round faceoff circles and boards, heat that fades softly instead of in blocks, and finer goal sparks. It still looks like pixel art, just not chunky.
 - The new default board is **Smooth**, with solid pixels and no LED gaps. The old round-LED look is still there as **LED dots** in the widget's settings.

@@ -163,8 +163,8 @@ fun ledGrid(cols: Int, rows: Int, items: List<Led>): LedGrid = LedGrid(cols, row
 }
 
 /**
- * A dot-matrix board, [cols] x [rows] LEDs filling the width. Unlit LEDs glow faintly so the grid
- * always reads as a board. On first show the lights sweep on left to right.
+ * A board of [cols] x [rows] LEDs filling the width, drawn as smooth pixel art (fine text, the
+ * fine rink) on a dark panel. On first show the lights sweep on left to right.
  */
 @Composable
 fun LedBoard(cols: Int, rows: Int, items: List<Led>, modifier: Modifier = Modifier, unlit: Color = Color(0xFF161616)) {
@@ -176,23 +176,8 @@ fun LedBoard(cols: Int, rows: Int, items: List<Led>, modifier: Modifier = Modifi
 fun LedBoard(grid: LedGrid, modifier: Modifier = Modifier, unlit: Color = Color(0xFF161616)) {
     val sweep = remember { Animatable(0f) }
     LaunchedEffect(Unit) { sweep.animateTo(1f, tween(650, easing = LinearEasing)) }
-    val cols = grid.cols
-    val rows = grid.rows
-    val lit = grid.cells
-    Canvas(modifier.fillMaxWidth().aspectRatio(cols.toFloat() / rows)) {
-        val cell = size.width / cols
-        val dot = cell * 0.8f
-        val inset = (cell - dot) / 2
-        val reach = (sweep.value * (cols + 6)).toInt()
-        for (y in 0 until rows) for (x in 0 until cols) {
-            val v = lit[y * cols + x]
-            val c = if (v != 0 && x <= reach) Color(v) else unlit
-            drawRoundRect(
-                c, topLeft = Offset(x * cell + inset, y * cell + inset), size = Size(dot, dot),
-                cornerRadius = CornerRadius(dot * 0.3f),
-            )
-        }
-    }
+    // Smooth pixel art on a dark panel; [unlit] tints the panel (house lights, warm-up).
+    PixelImage(grid, modifier.fillMaxWidth().aspectRatio(grid.cols.toFloat() / grid.rows), unlit.toArgb(), sweep.value)
 }
 
 /** The jumbotron, animated: the Zamboni drives, the power play drains, the clock beats in a close finish. */

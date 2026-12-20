@@ -147,8 +147,7 @@ private fun BoardPreview(cfg: WidgetConfig, followed: List<String>) {
         val sample = sampleShots(mine, other)
         val heat = HeatMap.heat(sample, awayAbbrev = mine, onlyTeam = if (cfg.heat == "mine") mine else null)
         val inks = com.bit128.bitsports.ui.TeamInk.pair(mine, other)
-        val rink = HeatMap.draw(heat, inks)
-        if (cfg.board != "dots") rink.detail = com.bit128.bitsports.ui.LedGrid.Detail(HeatMap.drawFine(heat, inks, rink.cols * 4, rink.rows * 4), 0, 0, 4)
+        val rink = HeatMap.draw(heat, inks, smooth = cfg.board != "dots")
         LedBitmaps.render(rink, cell = 4, dots = cfg.board == "dots")
     }
     Column {

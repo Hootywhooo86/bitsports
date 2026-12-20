@@ -18,6 +18,7 @@ data class RinkPlayer(val number: Int?, val pos: String, val colors: Pair<Color,
 fun OnIceRink(away: List<RinkPlayer>, home: List<RinkPlayer>) {
     val grid = remember(away, home) {
         val g = PixelRink.copy()
+        g.detail = LedGrid.Detail(PixelRink.render(PixelRink.W * 4, PixelRink.H * 4), 0, 0, 4)
         team(g, away, leftSide = true)
         team(g, home, leftSide = false)
         g
@@ -55,4 +56,14 @@ private fun jersey(g: LedGrid, p: RinkPlayer, at: Pair<Int, Int>) {
     val num = (p.number ?: 0).toString().take(2)
     val w = num.length * 4 - 1
     MicroFont.cells(num, cx - w / 2, cy - 1) { x, y -> g.put(x, y, ink) }
+    // The smooth rink: the same jersey at 4x, outlined, with the number in the fine font.
+    g.detail?.grid?.let { f ->
+        val x0 = (cx - 4) * 4; val y0 = (cy - 3) * 4
+        f.fill(x0 - 1, y0 - 1, 38, 30, 0xFF000000.toInt())
+        f.fill(x0, y0, 36, 28, body.toArgb())
+        f.fill(x0, y0, 36, 4, c2.toArgb())
+        val u = 2
+        val tw = FineFont.width(num) * u
+        FineFont.drawInto(f, num, x0 + (36 - tw) / 2, y0 + 6 + FineFont.CAP * u, u, ink)
+    }
 }

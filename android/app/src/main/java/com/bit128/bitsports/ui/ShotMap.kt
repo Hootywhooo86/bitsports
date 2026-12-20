@@ -1,17 +1,20 @@
 package com.bit128.bitsports.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.bit128.bitsports.nhl.NhlTeam
 import com.bit128.bitsports.nhl.ShotMark
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Shots on the 128-pixel rink. Each team is drawn attacking one end for the whole game (away
@@ -21,6 +24,7 @@ import kotlin.math.abs
 fun ShotMap(shots: List<ShotMark>, away: NhlTeam?, home: NhlTeam?) {
     val grid = remember(shots, away, home) {
         val g = PixelRink.copy()
+        val fine = PixelRink.render(PixelRink.W * 4, PixelRink.H * 4)
         val (awayLed, homeLed) = TeamInk.pair(away?.abbrev ?: "", home?.abbrev ?: "")
         for (s in shots.sortedBy { it.isGoal }) { // goals on top
             val right = s.teamAbbrev == away?.abbrev
@@ -28,22 +32,47 @@ fun ShotMap(shots: List<ShotMark>, away: NhlTeam?, home: NhlTeam?) {
             // Mirror y with x so a shot from the left circle stays on the left circle.
             val y = if ((s.x < 0) == right) -s.y.toFloat() else s.y.toFloat()
             val (cx, cy) = PixelRink.at(x, y)
-            if (s.isGoal) HeatMap.goalMark(g, cx, cy, if (right) awayLed else homeLed)
-            else g.fill(cx, cy, 2, 2, if (right) awayLed else homeLed)
+            val ink = if (right) awayLed else homeLed
+            if (s.isGoal) HeatMap.goalMark(g, cx, cy, ink) else g.fill(cx, cy, 2, 2, ink)
+            // The smooth rink: a round 6-pixel puck mark, ringed dark so overlaps stay readable.
+            val fx = ((x + 100f) / 200f * fine.cols).roundToInt(); val fy = ((42.5f - y) / 85f * fine.rows).roundToInt()
+            if (s.isGoal) HeatMap.fineGoal(fine, fx, fy, 2, ink)
+            else for (dy in -4..3) for (dx in -4..3) {
+                val d = (dx + 0.5f) * (dx + 0.5f) + (dy + 0.5f) * (dy + 0.5f)
+                if (d <= 9.5f) fine.put(fx + dx, fy + dy, ink) else if (d <= 16.5f && fine[(fx + dx).coerceIn(0, fine.cols - 1), (fy + dy).coerceIn(0, fine.rows - 1)] != PixelRink.BOARDS) fine.put(fx + dx, fy + dy, PixelRink.OUTSIDE)
+            }
         }
+        g.detail = LedGrid.Detail(fine, 0, 0, 4)
         g
     }
     PixelGrid(grid)
 }
 
-/** A [LedGrid] as flat square pixels, edge to edge. */
+/**
+ * A [LedGrid] as smooth pixel art ([LedRaster]), drawn whole-pixel crisp: rendered at a size
+ * close to the screen's, then scaled the last step with filtering so nothing shimmers.
+ */
 @Composable
-fun PixelGrid(grid: LedGrid) {
-    Canvas(Modifier.fillMaxWidth().aspectRatio(grid.cols.toFloat() / grid.rows)) {
-        val cell = size.width / grid.cols
-        for (y in 0 until grid.rows) for (x in 0 until grid.cols) {
-            val v = grid[x, y]
-            if (v != 0) drawRect(Color(v), Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
-        }
+fun PixelGrid(grid: LedGrid, modifier: Modifier = Modifier, ground: Int = 0) {
+    PixelImage(grid, modifier.fillMaxWidth().aspectRatio(grid.cols.toFloat() / grid.rows), ground)
+}
+
+/** Draws [grid] with [LedRaster] into the space given; [reach] (0..1) hides everything right of it (the light-up sweep). */
+@Composable
+fun PixelImage(grid: LedGrid, modifier: Modifier, ground: Int, reach: Float = 1f) {
+    // 8 screen pixels an LED is about a phone's width for 128 LEDs; the font's pixels are then 4.
+    val image = remember(grid, ground) {
+        val img = LedRaster.render(grid, cell = 8, ground = ground)
+        Bitmap.createBitmap(img.pixels, img.width, img.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    Canvas(modifier) {
+        val w = size.width.roundToInt(); val h = size.height.roundToInt()
+        val shown = (reach.coerceIn(0f, 1f) * image.width).roundToInt()
+        if (shown <= 0) return@Canvas
+        drawImage(
+            image, srcOffset = IntOffset.Zero, srcSize = IntSize(shown, image.height),
+            dstOffset = IntOffset.Zero, dstSize = IntSize((w * shown.toFloat() / image.width).roundToInt(), h),
+            filterQuality = FilterQuality.Medium,
+        )
     }
 }

@@ -9,6 +9,7 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_scores"
-    android:previewLayout="@layout/widget_scores"
+    android:previewLayout="@layout/widget_scores_preview"
+    android:previewImage="@drawable/widget_scores_board_preview"
     android:description="@string/widget_scores_desc"
     android:widgetCategory="home_screen" />

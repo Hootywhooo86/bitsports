@@ -38,6 +38,7 @@ object LiveCards {
             }
         }
         g.textOwners += src.textOwners.map { it + tag }
+        g.addRuns(src, x0, y)
     }
 
     /**
@@ -110,13 +111,13 @@ object LiveCards {
      * Before puck drop the rink waits empty under VS and the countdown, with [below] (the last
      * meeting) under it if there's room.
      */
-    fun heat(game: Game, d: GameDetail?, rows: Int, onlyTeam: String? = null, radioOn: Boolean = false, below: String? = null): LedGrid {
+    fun heat(game: Game, d: GameDetail?, rows: Int, onlyTeam: String? = null, radioOn: Boolean = false, below: String? = null, fine: Int = FINE): LedGrid {
         val started = game.state.isLive || game.state.isOver
         val heat = HeatMap.heat(d?.let { com.bit128.bitsports.nhl.GameAnalysis.shots(it) }.orEmpty(), game.away.abbrev, onlyTeam)
         val inks = TeamInk.pair(game.away.abbrev, game.home.abbrev)
-        val rink = HeatMap.draw(heat, inks)
+        val rink = HeatMap.draw(heat, inks, smooth = false)
         if (rows < HEADER - 2 + rink.rows) return compactHeat(game, rink, rows).also { c ->
-            c.detail?.let { d0 -> c.detail = LedGrid.Detail(HeatMap.drawFine(heat, inks, d0.grid.cols * FINE, d0.grid.rows * FINE), d0.x, d0.y, FINE) }
+            c.detail?.let { d0 -> c.detail = LedGrid.Detail(HeatMap.drawFine(heat, inks, d0.grid.cols * fine, d0.grid.rows * fine), d0.x, d0.y, fine) }
         }
         val g = LedGrid(COLS, rows)
         // The line under the rink: shots on goal (or, before puck drop, the last meeting) if it fits.
@@ -126,7 +127,7 @@ object LiveCards {
         val heights = if (lineBelow && (started || text != null)) listOf(rink.rows, 7) else listOf(rink.rows)
         val at = WidgetCards.spread(heights, rows - HEADER + 2).map { it + HEADER - 2 }
         paste(g, rink, at[0], 60_000)
-        g.detail = LedGrid.Detail(HeatMap.drawFine(heat, inks, rink.cols * FINE, rink.rows * FINE), 0, at[0], FINE)
+        g.detail = LedGrid.Detail(HeatMap.drawFine(heat, inks, rink.cols * fine, rink.rows * fine), 0, at[0], fine)
         if (heights.size == 2) {
             val (ai, hi) = TeamInk.pair(game.away.abbrev, game.home.abbrev)
             if (started) { g.text("SOG ${game.away.sog ?: 0}", 2, at[1], ai); g.textRight("${game.home.sog ?: 0} SOG", COLS - 3, at[1], hi) }
