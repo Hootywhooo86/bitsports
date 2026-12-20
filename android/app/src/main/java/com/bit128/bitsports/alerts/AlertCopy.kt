@@ -46,6 +46,24 @@ object AlertCopy {
             "${AlertPlanner.periodLabel(last.period, last.periodType)} ${last.timeInPeriod}. Every goal from here gets its own alert."
     }
 
+    fun penaltyTitle(p: PenaltyEvent): String {
+        val kind = when (p.minutes) { 2 -> "Minor"; 4 -> "Double minor"; 5 -> "Major"; 10 -> "Misconduct"; else -> "${p.minutes} min" }
+        return "$kind on ${nick(p.teamAbbrev)} · ${p.infraction}"
+    }
+
+    fun penaltyText(p: PenaltyEvent): String =
+        (p.player ?: "Bench") + " · ${p.minutes} min · ${AlertPlanner.periodLabel(p.period, p.periodType)} ${p.timeInPeriod}" +
+            (p.drawnBy?.let { " · drawn by $it" }.orEmpty())
+
+    fun leadChangeTitle(g: GoalEvent, game: Game, tied: Boolean): String =
+        if (tied) "${nick(g.teamAbbrev)} tie it ${g.awayScore}–${g.homeScore}"
+        else {
+            val scoringIsHome = g.teamAbbrev == game.home.abbrev
+            val mine = if (scoringIsHome) g.homeScore else g.awayScore
+            val theirs = if (scoringIsHome) g.awayScore else g.homeScore
+            "${nick(g.teamAbbrev)} take the lead $mine–$theirs"
+        }
+
     fun replayTitle(g: GoalEvent) = "▶ Watch ${g.scorer}'s goal"
 
     private fun scoreLine(game: Game, away: Int, home: Int) =

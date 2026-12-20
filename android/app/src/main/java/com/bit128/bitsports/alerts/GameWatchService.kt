@@ -39,6 +39,8 @@ class GameWatchService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val jobs = HashMap<Long, Job>()
     private val source: NhlSource = DirectNhlSource()
+    /** Games whose notification is currently a Live Update. */
+    private val liveUpdateGames = HashSet<Long>()
     private var foregroundId: Int? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -77,23 +79,42 @@ class GameWatchService : Service() {
 
     private suspend fun liveLoop(gameId: Long) {
         val store = WatchStore(this)
-        var last: GameDetail? = null
+        // The spoiler delay holds each poll back before anything is announced or shown, so alerts
+        // arrive with a delayed broadcast. It's read when watching starts.
+        val held = SpoilerBuffer<GameDetail>(AlertControlsStore(this).load().spoilerDelaySec * 1000L)
+        var shown: GameDetail? = null
         var backoffMs = POLL_MS
+        var nextPollAt = 0L
+        var gotFinal = false
         while (scope.isActive) {
-            try {
-                val d = source.playByPlay(gameId)
-                last = d
-                // Live: check again the moment the NHL publishes its next copy (~every 20s).
-                backoffMs = if (d.game.state.isLive) d.freshInMs ?: POLL_MS else POLL_MS
-                if (handle(d, store)) break
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                AlertLog(this).failed("Couldn't check the game", e)
-                // Keep the last good scoreboard, say how old it is, and try again a bit later.
-                last?.let { runCatching { updateScoreboard(it, AlertPlanner.staleLabel(it.fetchedAt, Instant.now())) } }
-                backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
+            val now = System.currentTimeMillis()
+            if (!gotFinal && now >= nextPollAt) {
+                try {
+                    val d = source.playByPlay(gameId)
+                    // Live: check again the moment the NHL publishes its next copy (~every 20s).
+                    backoffMs = if (d.game.state.isLive) d.freshInMs ?: POLL_MS else POLL_MS
+                    held.push(now, d)
+                    // The final is the last copy that matters; after it, just wait for it to come due.
+                    gotFinal = d.game.state.isOver
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    AlertLog(this).failed("Couldn't check the game", e)
+                    // Keep the last good scoreboard, say how old it is, and try again a bit later.
+                    shown?.let { runCatching { updateScoreboard(it, AlertPlanner.staleLabel(it.fetchedAt, Instant.now())) } }
+                    backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
+                }
+                nextPollAt = now + backoffMs
             }
-            delay(backoffMs)
+            val due = held.takeDue(System.currentTimeMillis())
+            if (due != null) {
+                shown = due
+                if (handle(due, store)) break
+            }
+            val after = System.currentTimeMillis()
+            val untilPoll = if (gotFinal) Long.MAX_VALUE else nextPollAt - after
+            val untilDue = held.nextDueInMs(after) ?: Long.MAX_VALUE
+            if (untilPoll == Long.MAX_VALUE && untilDue == Long.MAX_VALUE) break // the final was handled
+            delay(minOf(untilPoll, untilDue).coerceIn(250L, 60_000L))
         }
         // Over: the final score goes onto the calendar entry.
         com.bit128.bitsports.calendar.BitcalSync.sync(this, force = true)
@@ -128,7 +149,7 @@ class GameWatchService : Service() {
             return AlertPlanner.shouldStopWatching(d.game, Instant.now())
         }
         AlertLog(this).checked("${d.game.away.abbrev} ${d.game.away.score ?: 0}-${d.game.home.score ?: 0} ${d.game.home.abbrev} (watcher)")
-        val (alerts, next) = AlertPlanner.step(store.state(d.game.id), d, prefs.alertPrefs())
+        val (alerts, next) = AlertPlanner.step(store.state(d.game.id), d, prefs.alertPrefs().with(AlertControlsStore(this).load()))
         store.save(next)
         val goals = GameAnalysis.goals(d)
         alerts.forEach { a ->
@@ -177,7 +198,12 @@ class GameWatchService : Service() {
             Intent(this, GameWatchService::class.java).setAction(ACTION_STOP).putExtra(EXTRA_GAME, d.game.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = AlertNotifier.scoreboard(this, d.game, stale, stop, GameAnalysis.goals(d).lastOrNull())
+        // A Live Update (Android 16's promoted progress notification) when it's on for this game,
+        // the LED mini scoreboard otherwise. Same id, so it replaces the watcher's notification.
+        val live = AlertControlsStore(this).liveUpdateFor(d.game.id)
+        if (live) liveUpdateGames += d.game.id else liveUpdateGames -= d.game.id
+        val n = if (live) LiveUpdate.build(this, d, GameAnalysis.goals(d), stale, stop)
+        else AlertNotifier.scoreboard(this, d.game, stale, stop, GameAnalysis.goals(d).lastOrNull())
         if (AlertNotifier.canPost(this)) {
             try { NotificationManagerCompat.from(this).notify(notificationId(d.game.id), n) } catch (_: SecurityException) { }
         }
@@ -187,9 +213,11 @@ class GameWatchService : Service() {
         if (skipTonight && gameId > 0) WatchStore(this).skipTonight(gameId)
         jobs.remove(gameId)?.cancel()
         watching -= gameId
-        if (skipTonight) NotificationManagerCompat.from(this).cancel(notificationId(gameId))
+        // A Live Update ends with the game: the final alert takes over from it.
+        val wasLiveUpdate = liveUpdateGames.remove(gameId)
+        if (skipTonight || wasLiveUpdate) NotificationManagerCompat.from(this).cancel(notificationId(gameId))
         if (jobs.isEmpty()) {
-            ServiceCompat.stopForeground(this, if (skipTonight) ServiceCompat.STOP_FOREGROUND_REMOVE else ServiceCompat.STOP_FOREGROUND_DETACH)
+            ServiceCompat.stopForeground(this, if (skipTonight || wasLiveUpdate) ServiceCompat.STOP_FOREGROUND_REMOVE else ServiceCompat.STOP_FOREGROUND_DETACH)
             foregroundId = null
             stopSelf()
         }

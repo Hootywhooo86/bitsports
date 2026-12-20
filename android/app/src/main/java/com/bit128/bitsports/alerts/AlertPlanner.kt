@@ -18,7 +18,24 @@ sealed interface Alert {
     data class Final(val game: Game, val shootout: Boolean, val threeStars: List<String>) : Alert
     /** Watching started mid-game: one "here's where it stands" instead of a burst of old goals. */
     data class CatchUp(val game: Game, val goals: List<GoalEvent>) : Alert
+    /** A penalty call: who went to the box, for how long and why. */
+    data class Penalty(val penalty: PenaltyEvent) : Alert
+    /** A goal that changed who leads (go-ahead or tying), for when every-goal alerts are off. */
+    data class LeadChange(val goal: GoalEvent, val tied: Boolean) : Alert
 }
+
+data class PenaltyEvent(
+    val gameId: Long,
+    val eventId: Int,
+    val teamAbbrev: String,
+    val player: String?,
+    val minutes: Int,
+    val infraction: String,
+    val period: Int,
+    val periodType: String,
+    val timeInPeriod: String,
+    val drawnBy: String?,
+)
 
 data class AlertPrefs(
     val pregame: Boolean,
@@ -27,6 +44,8 @@ data class AlertPrefs(
     val periods: Boolean,
     val recap: Boolean,
     val final: Boolean,
+    val penalties: Boolean = false,
+    val leadChanges: Boolean = false,
 )
 
 /** What has already been announced for one game. Persisted so nothing alerts twice, even after a restart. */
@@ -39,6 +58,7 @@ data class WatchState(
     val pregameSent: Boolean,
     /** The game has been checked at least once; until then, goals already on the board are a catch-up. */
     val seen: Boolean = false,
+    val alertedPenalties: Set<Int> = emptySet(),
 ) {
     fun toJson(): String = JSONObject()
         .put("gameId", gameId)
@@ -48,6 +68,7 @@ data class WatchState(
         .put("finalSent", finalSent)
         .put("pregameSent", pregameSent)
         .put("seen", seen)
+        .put("alertedPenalties", JSONArray(alertedPenalties.sorted()))
         .toString()
 
     companion object {
@@ -65,6 +86,7 @@ data class WatchState(
                 pregameSent = o.optBoolean("pregameSent"),
                 // States saved before this field existed had been watched if anything was recorded.
                 seen = o.optBoolean("seen", ints("alertedGoals").isNotEmpty() || ints("endedPeriods").isNotEmpty()),
+                alertedPenalties = ints("alertedPenalties"),
             )
         }
     }
@@ -87,16 +109,26 @@ object AlertPlanner {
         val firstSight = !prev.seen
         val catchUp = firstSight && goals.size >= 2
         if (catchUp && prefs.goals && !d.game.state.isOver) alerts += Alert.CatchUp(d.game, goals)
-        for (g in goals) {
+        for ((i, g) in goals.withIndex()) {
             if (g.eventId !in alerted) {
                 alerted += g.eventId
                 if (prefs.goals && !catchUp) alerts += Alert.Goal(g)
+                // Lead changes stand in for goal alerts when those are off; with both on, the goal alert says it.
+                if (prefs.leadChanges && !prefs.goals && !firstSight && leadChanged(goals.getOrNull(i - 1), g)) {
+                    alerts += Alert.LeadChange(g, tied = g.awayScore == g.homeScore)
+                }
                 // A clip that's already there rides on the goal alert; no second alert for it.
                 if (g.clipUrl != null) replayed += g.eventId
             } else if (g.clipUrl != null && g.eventId !in replayed) {
                 replayed += g.eventId
                 if (prefs.replays) alerts += Alert.Replay(g)
             }
+        }
+
+        // Penalties already called when watching starts are old news: recorded, not announced.
+        val penalized = prev.alertedPenalties.toMutableSet()
+        penalties(d).forEach { p ->
+            if (penalized.add(p.eventId) && prefs.penalties && !firstSight && !d.game.state.isOver) alerts += Alert.Penalty(p)
         }
 
         val ended = prev.endedPeriods.toMutableSet()
@@ -115,7 +147,32 @@ object AlertPlanner {
             if (prefs.final) alerts += Alert.Final(d.game, shootout, d.threeStars)
         }
 
-        return alerts to prev.copy(alertedGoals = alerted, replayed = replayed, endedPeriods = ended, finalSent = finalSent, seen = true)
+        return alerts to prev.copy(alertedGoals = alerted, replayed = replayed, endedPeriods = ended, finalSent = finalSent, seen = true, alertedPenalties = penalized)
+    }
+
+    /** -1 away ahead, 0 tied, 1 home ahead. */
+    private fun leader(away: Int, home: Int) = home.compareTo(away).coerceIn(-1, 1)
+
+    /** Did [g] change who leads, coming after [before] (null: the first goal, from 0-0)? */
+    fun leadChanged(before: GoalEvent?, g: GoalEvent): Boolean =
+        leader(before?.awayScore ?: 0, before?.homeScore ?: 0) != leader(g.awayScore, g.homeScore)
+
+    /** Every penalty call in the feed, in order (shootouts have none). */
+    fun penalties(d: GameDetail): List<PenaltyEvent> = d.plays.filter { it.type == "penalty" }.map { p ->
+        val det = p.details
+        fun who(key: String) = if (det.has(key)) d.roster[det.optInt(key)] else null
+        PenaltyEvent(
+            gameId = d.game.id,
+            eventId = p.eventId,
+            teamAbbrev = when (p.teamId) { d.game.home.id -> d.game.home.abbrev; d.game.away.id -> d.game.away.abbrev; else -> "" },
+            player = who("committedByPlayerId") ?: who("servedByPlayerId"),
+            minutes = det.optInt("duration", 2),
+            infraction = det.optString("descKey").replace('-', ' ').ifBlank { "penalty" },
+            period = p.period,
+            periodType = p.periodType,
+            timeInPeriod = p.timeInPeriod,
+            drawnBy = who("drawnByPlayerId"),
+        )
     }
 
     fun pregame(prev: WatchState, game: Game, now: Instant, prefs: AlertPrefs): Pair<Alert.Pregame?, WatchState> {

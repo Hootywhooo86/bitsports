@@ -144,6 +144,9 @@ object AlertNotifier {
             is Alert.Final -> listOf(("f" + game.id).hashCode(), CH_UPDATES, AlertCopy.finalTitle(alert.game, alert.shootout), AlertCopy.finalText(alert.threeStars))
             is Alert.Pregame -> listOf(("g" + game.id).hashCode(), CH_PREGAME, AlertCopy.pregameTitle(alert.game), AlertCopy.pregameText(alert.game))
             is Alert.CatchUp -> listOf(("c" + game.id).hashCode(), CH_GOALS_QUIET, AlertCopy.catchUpTitle(alert.game), AlertCopy.catchUpText(alert.goals))
+            is Alert.Penalty -> listOf(("x" + game.id + alert.penalty.eventId).hashCode(), CH_UPDATES, AlertCopy.penaltyTitle(alert.penalty), AlertCopy.penaltyText(alert.penalty))
+            is Alert.LeadChange -> listOf(("l" + game.id + alert.goal.eventId).hashCode(), CH_GOALS_QUIET,
+                AlertCopy.leadChangeTitle(alert.goal, game, alert.tied), AlertCopy.goalText(alert.goal))
         }
         post(context, id as Int, base(context, channel as String, game.id)
             .setContentTitle(title as String).setContentText(text as String)
@@ -187,6 +190,8 @@ object AlertNotifier {
                     .setContentTitle(AlertCopy.pregameTitle(alert.game))
                     .setContentText(AlertCopy.pregameText(alert.game))
                     .build())
+            // Penalties and lead changes are plain-text alerts: quick to read, no board needed.
+            is Alert.Penalty, is Alert.LeadChange -> postPlain(context, alert, game, prefs)
         }
     }
 

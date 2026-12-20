@@ -149,6 +149,10 @@ fun SettingsTab(vm: BitsportsViewModel) {
             }
         }
 
+        // Penalties, lead changes, spoiler delay and Live Updates (self-contained, own store).
+        Spacer(Modifier.height(10.dp))
+        com.bit128.bitsports.ui.AlertControlsSection()
+
         Spacer(Modifier.height(32.dp))
         SectionHead("ANIMATIONS", "Tap one to play it")
         CardBox {

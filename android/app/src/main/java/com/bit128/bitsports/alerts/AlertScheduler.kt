@@ -117,11 +117,19 @@ object AlertScheduler {
             return
         }
         AlertLog(context).checked("${d.game.away.abbrev} ${d.game.away.score ?: 0}-${d.game.home.score ?: 0} ${d.game.home.abbrev} (backup check)")
-        val (alerts, next) = AlertPlanner.step(store.state(d.game.id), d, prefs.alertPrefs())
+        val controls = AlertControlsStore(context).load()
+        val (alerts, next) = AlertPlanner.step(store.state(d.game.id), d, prefs.alertPrefs().with(controls))
         store.save(next)
         AlertNotifier.ensureChannels(context)
         val goals = com.bit128.bitsports.nhl.GameAnalysis.goals(d)
-        alerts.forEach { AlertNotifier.post(context, it, d.game, prefs, goals) }
+        if (controls.spoilerDelaySec > 0 && alerts.isNotEmpty()) {
+            // The backup check can't hold whole polls back like the watcher does, so it holds the
+            // alerts themselves (best effort: Android may end the process before they're due).
+            scope.launch {
+                kotlinx.coroutines.delay(controls.spoilerDelaySec * 1000L)
+                alerts.forEach { AlertNotifier.post(context, it, d.game, prefs, goals) }
+            }
+        } else alerts.forEach { AlertNotifier.post(context, it, d.game, prefs, goals) }
         com.bit128.bitsports.widget.Widgets.push(context, d)
         if (AlertPlanner.shouldStopWatching(d.game, Instant.now())) return
         // An exact alarm may start a foreground service, so each pulse tries to hand over to the watcher.
