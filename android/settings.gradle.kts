@@ -15,3 +15,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "bitsports"
 include(":app")
+// Wear OS: a tile with your team's score and clock (its own APK; the phone app doesn't depend on it).
+include(":wear")

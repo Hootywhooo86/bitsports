@@ -35,6 +35,8 @@ interface NhlSource {
     suspend fun startingLines(abbrev: String): StartingLines? = null
     /** MoneyPuck's season numbers for every team (credit MoneyPuck.com). */
     suspend fun tape(): Map<String, Tape> = emptyMap()
+    /** A skater's NHL EDGE tracking numbers this season (null for goalies and players without any). */
+    suspend fun edgeSkater(playerId: Int): EdgeSkater? = null
 }
 
 class DirectNhlSource(
@@ -116,6 +118,10 @@ class DirectNhlSource(
         val season = java.time.LocalDate.now().let { if (it.monthValue >= 9) it.year else it.year - 1 }
         return TapeParser.parse(get("https://moneypuck.com/moneypuck/playerData/seasonSummary/$season/regular/teams.csv"))
     }
+
+    override suspend fun edgeSkater(playerId: Int): EdgeSkater? = try {
+        EdgeParser.skater(get("$base/edge/skater-detail/$playerId/now")).takeIf { !it.isEmpty }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
 
     override suspend fun injuries(): List<Injury> = Injuries.parse(get("$espn/injuries"))
 

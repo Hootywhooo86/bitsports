@@ -4,38 +4,58 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.session.MediaSession
-import android.media.session.PlaybackState
-import android.net.wifi.WifiManager
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.bit128.bitsports.MainActivity
+import com.bit128.bitsports.PrefsStore
 import com.bit128.bitsports.R
 import com.bit128.bitsports.alerts.AlertLog
+import com.bit128.bitsports.alerts.AlertScheduler
+import com.bit128.bitsports.nhl.NhlRadio
 import com.bit128.bitsports.widget.Widgets
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Live radio inside bitsports: the station's own stream (the same one its website's play button
- * uses), played by Android with the screen off, from the lock screen and through Bluetooth. A
- * dropped connection reconnects on its own; a phone call or another app's audio pauses it, and
- * unplugging headphones stops it.
+ * uses), played by ExoPlayer with the screen off. A media3 session puts it on the lock screen and
+ * in the media controls, and lets Bluetooth buttons, Android Auto and a watch play, pause and stop
+ * it; Android Auto can also browse your teams' stations. A dropped connection reconnects on its
+ * own; a phone call or another app's audio pauses it, and unplugging headphones pauses it.
+ *
+ * The app's own buttons (game screen, mini scoreboard, Live Update, widgets) still drive it with
+ * the PLAY / STOP / TOGGLE intents below. The service is exported so media controllers can bind
+ * to it, so those intents carry a per-install token: another app can't make bitsports stream
+ * something by sending one.
  */
-class RadioService : Service() {
+@OptIn(UnstableApi::class)
+class RadioService : MediaLibraryService() {
     enum class Status { IDLE, CONNECTING, PLAYING, PAUSED, FAILED }
     data class State(val status: Status = Status.IDLE, val station: String? = null, val url: String? = null, val team: String? = null)
 
@@ -43,16 +63,27 @@ class RadioService : Service() {
         private const val ACTION_PLAY = "com.bit128.bitsports.radio.PLAY"
         private const val ACTION_STOP = "com.bit128.bitsports.radio.STOP"
         private const val ACTION_TOGGLE = "com.bit128.bitsports.radio.TOGGLE"
+        private const val EXTRA_TOKEN = "token"
         private const val CHANNEL = "radio"
         private const val NOTIFICATION_ID = 7_880
+        private const val ROOT = "root"
+        private const val STOP_COMMAND = "com.bit128.bitsports.radio.STOP_SESSION"
         private val RETRY_MS = longArrayOf(1_000, 3_000, 6_000, 12_000, 20_000)
 
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state
 
+        /** A random per-install secret: only intents bitsports built itself carry it. */
+        private fun token(context: Context): String {
+            val p = context.applicationContext.getSharedPreferences("bitsports.radio", Context.MODE_PRIVATE)
+            return p.getString("token", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("token", it).apply() }
+        }
+
+        private fun command(context: Context, action: String): Intent =
+            Intent(context, RadioService::class.java).setAction(action).putExtra(EXTRA_TOKEN, token(context))
+
         fun playIntent(context: Context, station: String, url: String, team: String?): Intent =
-            Intent(context, RadioService::class.java).setAction(ACTION_PLAY)
-                .putExtra("station", station).putExtra("url", url).putExtra("team", team)
+            command(context, ACTION_PLAY).putExtra("station", station).putExtra("url", url).putExtra("team", team)
 
         fun play(context: Context, station: String, url: String, team: String?) {
             context.startForegroundService(playIntent(context, station, url, team))
@@ -60,215 +91,281 @@ class RadioService : Service() {
 
         fun stop(context: Context) {
             if (_state.value.status == Status.IDLE) return
-            context.startService(Intent(context, RadioService::class.java).setAction(ACTION_STOP))
+            context.startService(command(context, ACTION_STOP))
         }
 
         /** Pause while playing, play (live again) while paused or after a failure. */
         fun toggle(context: Context) {
             if (_state.value.status == Status.IDLE) return
-            context.startService(Intent(context, RadioService::class.java).setAction(ACTION_TOGGLE))
+            context.startService(command(context, ACTION_TOGGLE))
         }
 
         /** For a widget button: stops the radio. */
         fun stopPending(context: Context, request: Int): PendingIntent =
-            PendingIntent.getService(context, request, Intent(context, RadioService::class.java).setAction(ACTION_STOP),
+            PendingIntent.getService(context, request, command(context, ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         /** For a notification button: plays from the shade without opening the app. */
         fun playPending(context: Context, station: String, url: String, team: String?, request: Int): PendingIntent =
             PendingIntent.getForegroundService(context, request, playIntent(context, station, url, team),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        /** The stations Android Auto and other controllers can pick: your teams' radio calls that have a stream. */
+        internal fun stations(context: Context): List<Triple<String, NhlRadio.Station, String>> {
+            val custom = PrefsStore(context).load().radioUrl
+            return AlertScheduler.followedAbbrevs(context).sorted().mapNotNull { abbrev ->
+                val s = NhlRadio.forTeam(abbrev, custom)
+                s.stream?.let { Triple(abbrev, s, it) }
+            }
+        }
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private var player: MediaPlayer? = null
-    private var session: MediaSession? = null
-    private var wifi: WifiManager.WifiLock? = null
-    private var focus: AudioFocusRequest? = null
+    private var exo: ExoPlayer? = null
+    private var player: LivePlayer? = null
+    private var session: MediaLibrarySession? = null
     private var tries = 0
-    private var noisyRegistered = false
-    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private var failed = false
 
-    private val noisy = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { stopAll() } // headphones out: don't blast the room
+    /**
+     * Live radio has no seeking, skipping or rewinding, and play after a pause jumps back to
+     * what's on air now rather than where you paused.
+     */
+    private inner class LivePlayer(p: ExoPlayer) : ForwardingPlayer(p) {
+        private var userPaused = false
+        override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon()
+            .removeAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+            .build()
+        override fun isCommandAvailable(command: Int): Boolean = availableCommands.contains(command)
+        override fun pause() { userPaused = true; super.pause() }
+        override fun play() {
+            if (userPaused || failed || playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
+                userPaused = false; failed = false; tries = 0
+                seekToDefaultPosition()
+                prepare()
+            }
+            super.play()
+        }
+        override fun stop() { stopAll() }
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onCreate() {
+        super.onCreate()
+        val audio = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
+        val e = ExoPlayer.Builder(this)
+            .setAudioAttributes(audio, /* handleAudioFocus = */ true) // calls and other apps pause it, then it resumes
+            .setHandleAudioBecomingNoisy(true) // headphones out: don't blast the room
+            .setWakeMode(C.WAKE_MODE_NETWORK) // screen off, Wi-Fi kept up
+            .build()
+        e.addListener(listener)
+        exo = e
+        val p = LivePlayer(e)
+        player = p
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE)
+        session = MediaLibrarySession.Builder(this, p, callback)
+            .setSessionActivity(open)
+            .setCustomLayout(ImmutableList.of(stopButton()))
+            .build()
+            // Playback usually starts from the app's own buttons, before any controller connects:
+            // add the session now so media3 posts the notification and keeps the service foreground.
+            .also { addSession(it) }
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId(CHANNEL).setChannelName(R.string.radio_channel_name).setNotificationId(NOTIFICATION_ID).build()
+            .apply { setSmallIcon(R.drawable.ic_stat_puck) })
+    }
+
+    private fun stopButton() = CommandButton.Builder()
+        .setDisplayName("Stop")
+        .setIconResId(R.drawable.ic_radio_stop)
+        .setSessionCommand(SessionCommand(STOP_COMMAND, Bundle.EMPTY))
+        .build()
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val ours = intent?.getStringExtra(EXTRA_TOKEN) == token(this)
+        when (if (ours) intent?.action else null) {
             ACTION_PLAY -> {
-                val url = intent.getStringExtra("url") ?: return stopAll().let { START_NOT_STICKY }
-                val station = intent.getStringExtra("station") ?: "Radio"
-                _state.value = State(Status.CONNECTING, station, url, intent.getStringExtra("team"))
-                foreground()
-                tries = 0
-                start()
+                val url = intent!!.getStringExtra("url")
+                if (url == null) { placeholderThenStop(); return START_NOT_STICKY }
+                foregroundNow(intent.getStringExtra("station") ?: "Radio")
+                start(url, intent.getStringExtra("station") ?: "Radio", intent.getStringExtra("team"))
             }
             ACTION_TOGGLE -> when {
                 _state.value.url == null -> stopAll() // the service was gone: nothing to play
-                _state.value.status == Status.PLAYING -> pause()
-                else -> resume()
+                _state.value.status == Status.PLAYING || _state.value.status == Status.CONNECTING -> player?.pause()
+                else -> player?.play()
             }
             ACTION_STOP -> stopAll()
-            else -> stopAll()
+            // Media buttons and controllers go to media3.
+            else -> return super.onStartCommand(intent, flags, startId).also {
+                if (intent?.action in setOf(ACTION_PLAY, ACTION_TOGGLE, ACTION_STOP)) placeholderThenStop()
+            }
         }
         return START_NOT_STICKY
     }
 
-    private fun start() {
-        val url = _state.value.url ?: return
-        release()
-        if (!takeFocus()) { fail("Another app is using the audio"); return }
-        session().isActive = true
-        if (!noisyRegistered) {
-            registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
-            noisyRegistered = true
-        }
-        wifi = wifi ?: getSystemService(WifiManager::class.java)
-            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "bitsports:radio")?.apply { setReferenceCounted(false); acquire() }
-        set(Status.CONNECTING)
-        player = MediaPlayer().apply {
-            setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            setWakeMode(this@RadioService, PowerManager.PARTIAL_WAKE_LOCK)
-            setOnPreparedListener { it.start(); tries = 0; set(Status.PLAYING) }
-            // A live stream never "completes": either way it means the connection dropped.
-            setOnErrorListener { _, what, extra -> retry("error $what/$extra"); true }
-            setOnCompletionListener { retry("stream ended") }
-            try {
-                setDataSource(url)
-                prepareAsync()
-            } catch (e: Exception) {
-                retry(e.message ?: "couldn't open the stream")
-            }
-        }
-    }
-
-    private fun retry(why: String) {
-        release()
-        if (tries >= RETRY_MS.size) { fail("Lost the station ($why)"); return }
-        set(Status.CONNECTING)
-        main.postDelayed({ if (_state.value.status == Status.CONNECTING) start() }, RETRY_MS[tries++])
-    }
-
-    private fun pause() {
-        release()
-        set(Status.PAUSED)
-    }
-
-    /** Live radio picks up where the broadcast is now, not where you paused. */
-    private fun resume() {
-        if (_state.value.url == null) return
-        tries = 0
-        start()
-    }
-
-    private fun fail(why: String) {
-        AlertLog(this).failed("Radio: $why", null)
-        release()
-        set(Status.FAILED)
-    }
-
-    private fun takeFocus(): Boolean {
-        val req = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setOnAudioFocusChangeListener { change ->
-                when (change) {
-                    AudioManager.AUDIOFOCUS_LOSS -> stopAll()
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (_state.value.status == Status.PLAYING) { pause(); pausedForCall = true }
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> player?.setVolume(0.3f, 0.3f)
-                    AudioManager.AUDIOFOCUS_GAIN -> {
-                        player?.setVolume(1f, 1f)
-                        if (pausedForCall) { pausedForCall = false; resume() }
-                    }
-                }
-            }
-            .build().also { focus = it }
-        return audio.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    }
-    private var pausedForCall = false
-
-    private fun session(): MediaSession = session ?: MediaSession(this, "bitsports-radio").apply {
-        setCallback(object : MediaSession.Callback() {
-            override fun onPlay() = resume()
-            override fun onPause() = pause()
-            override fun onStop() = stopAll()
-        })
-        session = this
-    }
-
-    private fun set(status: Status) {
-        _state.value = _state.value.copy(status = status)
-        Widgets.redraw(this) // the widget's Listen live button follows along
-        session?.setPlaybackState(PlaybackState.Builder()
-            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP)
-            .setState(when (status) {
-                Status.PLAYING -> PlaybackState.STATE_PLAYING
-                Status.CONNECTING -> PlaybackState.STATE_BUFFERING
-                Status.PAUSED -> PlaybackState.STATE_PAUSED
-                Status.FAILED -> PlaybackState.STATE_ERROR
-                Status.IDLE -> PlaybackState.STATE_STOPPED
-            }, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
-            .build())
-        if (status != Status.IDLE) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
-    }
-
-    private fun foreground() {
+    /**
+     * Foreground straight away, as Android requires of a foreground start; media3's own media
+     * notification (same id) replaces this within moments.
+     */
+    private fun foregroundNow(title: String) {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Live radio", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
-        )
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(NOTIFICATION_ID, notification())
+            NotificationChannel(CHANNEL, getString(R.string.radio_channel_name), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_puck)
+            .setContentTitle(title).setContentText("Connecting…").setOngoing(true).build()
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            else startForeground(NOTIFICATION_ID, n)
+        }
     }
 
-    private fun notification(): Notification {
+    /** A foreground start that turns out to have nothing to play still has to show something first. */
+    private fun placeholderThenStop() {
+        if (_state.value.status != Status.IDLE) return
+        foregroundNow("Radio")
+        stopAll()
+    }
+
+    private fun item(url: String, station: String, team: String?, id: String = url): MediaItem = MediaItem.Builder()
+        .setMediaId(id)
+        .setUri(Uri.parse(url))
+        .setMediaMetadata(MediaMetadata.Builder()
+            .setTitle(station)
+            .setArtist("Live" + (team?.let { " · $it radio" } ?: ""))
+            .setStation(station)
+            .setIsPlayable(true).setIsBrowsable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+            .build())
+        .build()
+
+    private fun start(url: String, station: String, team: String?) {
+        val p = player ?: return
+        _state.value = State(Status.CONNECTING, station, url, team)
+        Widgets.redraw(this)
+        tries = 0; failed = false
+        p.setMediaItem(item(url, station, team))
+        p.prepare()
+        p.play()
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = publish()
+
+        override fun onPlayerError(error: PlaybackException) = retry(error.errorCodeName)
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            // A live stream never "ends": it means the connection dropped.
+            if (playbackState == Player.STATE_ENDED && _state.value.url != null) retry("stream ended")
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // A controller (Android Auto, a watch) picked a station: follow it.
+            val m = mediaItem ?: return
+            val url = m.localConfiguration?.uri?.toString() ?: return
+            if (url != _state.value.url) {
+                _state.value = State(Status.CONNECTING, m.mediaMetadata.title?.toString() ?: "Radio", url, m.mediaMetadata.artist?.toString()
+                    ?.substringAfter("· ", "")?.substringBefore(" radio")?.ifBlank { null })
+                tries = 0; failed = false
+            }
+        }
+    }
+
+    /** A live stream that drops or errors gets a few quick reconnects before it counts as lost. */
+    private fun retry(why: String) {
+        if (tries >= RETRY_MS.size) {
+            failed = true
+            AlertLog(this).failed("Radio: lost the station ($why)", null)
+            publish()
+            return
+        }
+        main.postDelayed({
+            val e = exo ?: return@postDelayed
+            if (_state.value.url != null && !failed) { e.seekToDefaultPosition(); e.prepare(); e.play() }
+        }, RETRY_MS[tries++])
+        publish()
+    }
+
+    /** The app, widgets and Now Playing bar follow the player. */
+    private fun publish() {
+        val e = exo ?: return
         val s = _state.value
-        fun action(action: String, req: Int) = PendingIntent.getService(this, req,
-            Intent(this, RadioService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE)
-        val playing = s.status == Status.PLAYING || s.status == Status.CONNECTING
-        val toggle = Notification.Action.Builder(null, if (playing) "Pause" else "Play", action(ACTION_TOGGLE, 1)).build()
-        val stop = Notification.Action.Builder(null, "Stop", action(ACTION_STOP, 2)).build()
-        return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_puck)
-            .setContentTitle(s.station ?: "Radio")
-            .setContentText(when (s.status) {
-                Status.CONNECTING -> "Connecting…"
-                Status.PLAYING -> "Live" + (s.team?.let { " · $it radio" } ?: "")
-                Status.PAUSED -> "Paused · Play picks up live"
-                Status.FAILED -> "Couldn't reach the station · tap Play to try again"
-                Status.IDLE -> ""
-            })
-            .setContentIntent(open)
-            .setOngoing(playing)
-            .setDeleteIntent(action(ACTION_STOP, 3))
-            .addAction(toggle)
-            .addAction(stop)
-            .setStyle(Notification.MediaStyle().setMediaSession(session().sessionToken).setShowActionsInCompactView(0, 1))
-            .build()
+        if (s.url == null) return
+        val status = when {
+            failed -> Status.FAILED
+            e.isPlaying -> Status.PLAYING
+            e.playerError != null || (e.playWhenReady && (e.playbackState == Player.STATE_BUFFERING || e.playbackState == Player.STATE_IDLE)) -> Status.CONNECTING
+            else -> Status.PAUSED
+        }
+        if (status == Status.PLAYING) tries = 0
+        if (status != s.status) {
+            _state.value = s.copy(status = status)
+            Widgets.redraw(this)
+        }
     }
 
-    private fun release() {
-        main.removeCallbacksAndMessages(null)
-        player?.run { setOnErrorListener(null); setOnCompletionListener(null); try { reset() } catch (_: Exception) {}; release() }
-        player = null
+    private val callback = object : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(SessionCommand(STOP_COMMAND, Bundle.EMPTY)).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
+        }
+
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == STOP_COMMAND) stopAll()
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(MediaItem.Builder().setMediaId(ROOT).setMediaMetadata(
+                MediaMetadata.Builder().setTitle("Team radio").setIsBrowsable(true).setIsPlayable(false)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS).build()).build(), params))
+
+        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items = if (parentId == ROOT) stations(this@RadioService).map { (abbrev, s, url) -> item(url, s.name, abbrev, id = "team:$abbrev") } else emptyList()
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+        }
+
+        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
+            val found = resolve(mediaId) ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            return Futures.immediateFuture(LibraryResult.ofItem(found, null))
+        }
+
+        /** Controllers send only ids; swap each for the playable item with its stream. */
+        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
+            Futures.immediateFuture(mediaItems.mapNotNull { resolve(it.mediaId) }.toMutableList())
+    }
+
+    /** Only your teams' stations and what's already playing can be picked from outside the app. */
+    private fun resolve(mediaId: String): MediaItem? {
+        stations(this).firstOrNull { "team:${it.first}" == mediaId }?.let { (abbrev, s, url) -> return item(url, s.name, abbrev, id = mediaId) }
+        val s = _state.value
+        return if (s.url != null && mediaId == s.url) item(s.url, s.station ?: "Radio", s.team) else null
     }
 
     private fun stopAll() {
-        release()
-        focus?.let { audio.abandonAudioFocusRequest(it) }
-        if (noisyRegistered) { unregisterReceiver(noisy); noisyRegistered = false }
-        wifi?.release(); wifi = null
-        session?.run { isActive = false; release() }; session = null
+        main.removeCallbacksAndMessages(null)
+        failed = false
+        exo?.run { stop(); clearMediaItems() }
         _state.value = State()
         Widgets.redraw(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swiping bitsports away keeps the game on the radio; stopped radio lets the service go.
+        if (exo?.playWhenReady != true) stopAll()
+    }
+
     override fun onDestroy() {
-        if (_state.value.status != Status.IDLE) stopAll()
+        main.removeCallbacksAndMessages(null)
+        session?.release(); session = null
+        exo?.run { removeListener(listener); release() }
+        exo = null; player = null
+        if (_state.value.status != Status.IDLE) { _state.value = State(); Widgets.redraw(this) }
         super.onDestroy()
     }
 }

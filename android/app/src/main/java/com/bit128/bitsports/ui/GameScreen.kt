@@ -91,6 +91,7 @@ fun GameScreen(vm: BitsportsViewModel, onBack: () -> Unit) {
             WatchButton(game, vm.followedAbbrevs())
             WatchLive(vm, game, d, x)
             ListenButtons(game, vm.followedAbbrevs(), vm.ui.radioUrl)
+            LiveUpdateToggle(game, vm.followedAbbrevs())
             if (vm.ui.showOdds) vm.odds?.let { OddsCard(game, it, vm.oddsHistory, vm.now) }
             Spacer(Modifier.height(16.dp))
             Segmented(GameTab.entries.map { it.label }, tab.ordinal) { tab = GameTab.entries[it] }
@@ -668,6 +669,7 @@ private fun PlayerRow(s: Skater, colors: Pair<Color, Color>, onIce: Boolean, sea
                 s.toi?.let { if (season) "Avg ice time $it" else "Ice time $it" },
             )
             Text(bits.joinToString("  ·  "), color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            if (s.pos != "G") EdgeStats(s.id, null) // NHL EDGE bars, ui/EdgeViews.kt
         }
     }
 }
@@ -732,6 +734,8 @@ private fun StatsTab(vm: BitsportsViewModel, g: Game, d: GameDetail?, x: GameExt
         WinProbCard(g, d, homeShare, mine)
         Spacer(Modifier.height(32.dp))
         ChancesCard(g, d, x)
+        Spacer(Modifier.height(32.dp))
+        MomentumCard(g, d) // ui/MomentumViews.kt
         Spacer(Modifier.height(32.dp))
     }
     if (vm.tape.isNotEmpty()) {
