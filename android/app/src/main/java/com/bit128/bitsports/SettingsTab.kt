@@ -119,6 +119,10 @@ fun SettingsTab(vm: BitsportsViewModel) {
                     GoalStylePicker(ui.goalStyle, vm.followedAbbrevs().firstOrNull() ?: "EDM") { vm.updateUi(ui.copy(goalStyle = it)) }
                     Spacer(Modifier.height(4.dp))
                     ToggleRow("8-bit goal horn", ui.goalSound) { vm.updateUi(ui.copy(goalSound = it)) }
+                    // Game feel: haptics and 8-bit sound effects (ui/Feel.kt).
+                    ToggleRow("Haptics", ui.haptics) { vm.updateUi(ui.copy(haptics = it)) }
+                    ToggleRow("8-bit sound effects", ui.soundEffects) { vm.updateUi(ui.copy(soundEffects = it)) }
+                    ToggleRow("Puck tink on taps", ui.tapSounds) { vm.updateUi(ui.copy(tapSounds = it)) }
                     OutlinedButton(
                         onClick = { vm.previewGoal() },
                         border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),

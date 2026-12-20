@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,10 @@ import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.sports.EspnGame
 import com.bit128.bitsports.sports.EspnState
 import com.bit128.bitsports.ui.HockeyBoard
-import com.bit128.bitsports.ui.HockeyLedBoard
+import com.bit128.bitsports.ui.ArenaBoard
+import com.bit128.bitsports.ui.CrowdStrip
+import com.bit128.bitsports.ui.HouseLights
+import com.bit128.bitsports.ui.ZamboniBoard
 import com.bit128.bitsports.ui.LedBoard
 import com.bit128.bitsports.ui.LedGrid
 import com.bit128.bitsports.ui.PixelFont
@@ -58,15 +62,16 @@ fun HomeTab(vm: BitsportsViewModel) {
     }
     Box(Modifier.fillMaxSize().nestedScroll(pull.nestedScrollConnection)) {
     HomeColumn(vm, nhl, other, ui)
-    // The slapshot: wind up as you pull, fire as it refreshes.
-    if (pull.isRefreshing || pull.progress > 0f) {
-        val frame = com.bit128.bitsports.ui.goalFrame(running = pull.isRefreshing, stepMs = 60)
+    // The slapshot: wind up as you pull, fire as it refreshes. Progress is only read inside
+    // derived state, so dragging recomposes the strip a stick position at a time, not Home.
+    val showStrip by remember { derivedStateOf { pull.isRefreshing || pull.progress > 0f } }
+    if (showStrip) {
+        val firing = pull.isRefreshing
+        val feel = com.bit128.bitsports.ui.rememberFeel()
+        LaunchedEffect(firing) { if (firing) feel.crack() }
         val ink = com.bit128.bitsports.ui.TeamInk.of(vm.followedAbbrevs().firstOrNull() ?: "EDM")
-        val strip = remember(pull.progress, pull.isRefreshing, frame) {
-            com.bit128.bitsports.ui.Slapshot.build(pull.progress, pull.isRefreshing, frame, ink)
-        }
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).background(Ground)) {
-            LedBoard(strip)
+            com.bit128.bitsports.ui.SlapshotStrip({ pull.progress }, firing, ink)
         }
     }
     }
@@ -94,18 +99,27 @@ private fun HomeColumn(vm: BitsportsViewModel, nhl: List<Game>, other: List<Espn
 }
 
 
-/** The arena board: your lead game in LED dots. Live beats upcoming beats final. */
+/**
+ * The arena board: your lead game in LED dots. Live beats upcoming beats final. The house
+ * lights follow the game (dim before puck drop, bright live, warm after the final), the crowd
+ * fills the stands under it, and on a day with nothing on, the Zamboni does its rounds.
+ */
 @Composable
 private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnGame>) {
     val accent = LocalUi.current.accent.toInt()
+    val feel = com.bit128.bitsports.ui.rememberFeel()
+    // The board's clock only needs the minute (the last hour counts down on its own ticker), so
+    // the view model's 5 s tick doesn't rebuild the board.
+    val minuteNow by remember(vm) { derivedStateOf { vm.now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES) } }
     val leadNhl = nhl.firstOrNull()
     val leadOther = other.firstOrNull()
     val useOther = leadOther != null && (leadNhl == null || (leadOther.isLive && !leadNhl.state.isLive))
     val onClick: (() -> Unit)?
     val content: @Composable () -> Unit
+    var lights = HouseLights.DIM
     when {
         vm.teams.isEmpty() -> {
-            content = { LedBoard(messageBoard("PICK YOUR", "TEAMS", "TAP HERE", accent)) }
+            content = { LedBoard(messageBoard("PICK YOUR", "TEAMS", "TAP HERE", accent), unlit = Color(HouseLights.DIM.unlit)) }
             onClick = { vm.tab = Tab.SETTINGS }
         }
         useOther && leadOther != null -> {
@@ -118,38 +132,55 @@ private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
                 clock = espnWhen(g).uppercase(), clockColor = if (g.isLive) HockeyBoard.LIVE else HockeyBoard.MUTED,
                 awaySub = g.away.record, homeSub = g.home.record, zone = HockeyBoard.Zone.None, progress = null, accent = accent,
             )
-            content = { HockeyLedBoard(input) }
+            lights = HouseLights.of(g.isLive, g.isOver)
+            val l = lights
+            content = { ArenaBoard(input, l) }
             onClick = { vm.sportsLeague = g.league.key; vm.tab = Tab.SPORTS }
         }
         leadNhl != null -> {
             val g = leadNhl
             val records = vm.standingFor(g.away.abbrev)?.record to vm.standingFor(g.home.abbrev)?.record
             // The last hour before puck drop counts down every second.
-            val soon = !g.state.isLive && !g.state.isOver && java.time.Duration.between(vm.now, g.startUtc).toMinutes() < 61
+            val soon = !g.state.isLive && !g.state.isOver && java.time.Duration.between(minuteNow, g.startUtc).toMinutes() < 61
             val now = com.bit128.bitsports.ui.rememberTicker(1_000, enabled = soon)
-            val input = HockeyBoard.input(g, accent, if (soon) now else vm.now, records)
+            val input = HockeyBoard.input(g, accent, if (soon) now else minuteNow, records)
             // Game day, before puck drop: the board warms up bulb by bulb, once a session.
             val warm = remember(g.id) { !g.state.isLive && !g.state.isOver && vm.warmedUp.add(g.id) }
-            content = { HockeyLedBoard(input, warmUp = warm) }
+            lights = HouseLights.of(g.state.isLive, g.state.isOver)
+            val l = lights
+            content = { ArenaBoard(input, l, warmUp = warm) }
             onClick = { vm.openGame(g.id) }
         }
         !vm.gamesLoaded -> {
-            content = { LedBoard(messageBoard("LOADING", "", "", accent)) }
+            content = { LedBoard(messageBoard("LOADING", "", "", accent), unlit = Color(HouseLights.DIM.unlit)) }
             onClick = null
         }
         else -> {
             val next = vm.nextGames.values.minByOrNull { it.startUtc }
-            val board = if (next != null) {
-                messageBoard("NEXT UP", "${next.away.abbrev} @ ${next.home.abbrev}", whenText(next.startUtc), accent)
-            } else {
-                messageBoard("NO GAMES", "TODAY", "", accent)
+            val board = remember(next, accent) {
+                if (next != null) {
+                    messageBoard("NEXT UP", "${next.away.abbrev} @ ${next.home.abbrev}", whenText(next.startUtc), accent)
+                } else {
+                    messageBoard("NO GAMES", "TODAY", "", accent)
+                }
             }
-            content = { LedBoard(board) }
+            // No game today: the Zamboni resurfaces the ice behind the words.
+            content = { ZamboniBoard(board, HouseLights.DIM) }
             onClick = { vm.tab = Tab.SPORTS }
         }
     }
-    CardBox(if (onClick != null) Modifier.clip(CardShape).clickable(onClick = onClick) else Modifier) {
-        Box(Modifier.padding(10.dp)) { content() }
+    val crowdInk = remember(vm.followedAbbrevs().firstOrNull(), accent) {
+        vm.followedAbbrevs().firstOrNull()?.let { com.bit128.bitsports.ui.TeamInk.of(it) } ?: accent
+    }
+    val tap = onClick?.let { go -> { feel.tap(); go() } }
+    CardBox(if (tap != null) Modifier.clip(CardShape).clickable(onClick = tap) else Modifier) {
+        Column(Modifier.padding(10.dp)) {
+            content()
+            if (vm.teams.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                CrowdStrip(crowdInk, lights)
+            }
+        }
     }
 }
 

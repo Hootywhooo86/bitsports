@@ -17,6 +17,12 @@ data class UiPrefs(
     // GOAL moment: "lamp", "burst", "puck" or "text"; and the 8-bit horn.
     val goalStyle: String = "lamp",
     val goalSound: Boolean = true,
+    /** Game feel: buzzes for goals and light ticks for taps. */
+    val haptics: Boolean = true,
+    /** 8-bit sound effects: the period whistle, the final buzzer, the slapshot crack. */
+    val soundEffects: Boolean = true,
+    /** A soft puck "tink" on taps; off unless you want it. */
+    val tapSounds: Boolean = false,
     // Which game alerts to send.
     val alertPregame: Boolean = true,
     val alertGoals: Boolean = true,
@@ -65,6 +71,9 @@ class PrefsStore(context: Context) {
             blinkLive = prefs.getBoolean("blinkLive", d.blinkLive),
             goalStyle = prefs.getString("goalStyle", d.goalStyle) ?: d.goalStyle,
             goalSound = prefs.getBoolean("goalSound", d.goalSound),
+            haptics = prefs.getBoolean("haptics", d.haptics),
+            soundEffects = prefs.getBoolean("soundEffects", d.soundEffects),
+            tapSounds = prefs.getBoolean("tapSounds", d.tapSounds),
             alertPregame = prefs.getBoolean("alertPregame", d.alertPregame),
             alertGoals = prefs.getBoolean("alertGoals", d.alertGoals),
             alertReplays = prefs.getBoolean("alertReplays", d.alertReplays),
@@ -87,6 +96,9 @@ class PrefsStore(context: Context) {
             .putBoolean("blinkLive", p.blinkLive)
             .putString("goalStyle", p.goalStyle)
             .putBoolean("goalSound", p.goalSound)
+            .putBoolean("haptics", p.haptics)
+            .putBoolean("soundEffects", p.soundEffects)
+            .putBoolean("tapSounds", p.tapSounds)
             .putBoolean("alertPregame", p.alertPregame)
             .putBoolean("alertGoals", p.alertGoals)
             .putBoolean("alertReplays", p.alertReplays)

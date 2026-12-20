@@ -21,7 +21,6 @@ import com.bit128.bitsports.nhl.GameState
 import com.bit128.bitsports.nhl.OddsSample
 import com.bit128.bitsports.nhl.Situation
 import com.bit128.bitsports.nhl.TeamLine
-import kotlinx.coroutines.delay
 import java.time.Instant
 
 /**
@@ -84,13 +83,8 @@ object Gallery {
 fun AnimationGallery(team: String) {
     val entries = remember(team) { Gallery.entries(team, if (team == "CGY") "EDM" else when (team) { "EDM" -> "CGY"; else -> HockeyBoard.rivalryFor(team) ?: "CGY" }) }
     var pick by remember { mutableStateOf(entries.first()) }
-    var frame by remember(pick) { mutableIntStateOf(0) }
-    LaunchedEffect(pick) {
-        while (true) {
-            delay(if (pick.name == "Playoff beard") 900 else 120)
-            frame = (frame + 1) % (pick.frames + 6)
-        }
-    }
+    // The playoff beard grows a round at a time, so it steps slowly; everything else at the board rate.
+    val frame = rememberPixelFrame(if (pick.name == "Playoff beard") PixelClock.STEP * 8 else PixelClock.STEP, keys = arrayOf(pick)) % (pick.frames + 6)
     val grid = remember(pick, frame) { pick.build(frame.coerceAtMost(pick.frames - 1)) }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black).padding(8.dp)) { PixelGrid(grid) }
     Spacer(Modifier.height(10.dp))

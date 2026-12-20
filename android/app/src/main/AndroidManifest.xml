@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Game feel: the goal buzz and light ticks on taps (Settings → Haptics turns them off). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The floating scoreboard over other apps; asked for only when you turn it on. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Exact alarms start the live watcher 15 minutes before puck drop; they're the only way
@@ -36,6 +38,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:enableOnBackInvokedCallback="true"
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>

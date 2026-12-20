@@ -9,10 +9,40 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import com.bit128.bitsports.ui.PixelClock
+import com.bit128.bitsports.ui.Sfx
+import com.bit128.bitsports.ui.rememberFeel
+import com.bit128.bitsports.ui.rememberReducedMotion
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +80,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AlertNotifier.ensureChannels(applicationContext)
+        // The 8-bit sounds load once, off the main thread, so the horn fires on the goal's first frame.
+        Sfx.init(applicationContext)
         AlertScheduler.refresh(applicationContext)
         pendingGame = gameFrom(intent)
         pendingClip = clipFrom(intent)
@@ -93,13 +125,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(background = Ground, surface = Card, primary = Color(ui.accent))) {
                 CompositionLocalProvider(LocalUi provides ui, LocalDensity provides scaled) {
                     Surface(color = Ground, modifier = Modifier.fillMaxSize()) {
-                        val open = vm.openGameId
-                        if (open != null) {
-                            BackHandler { vm.closeGame() }
-                            GameScreen(vm, onBack = { vm.closeGame() })
-                        } else {
-                            AppShell(vm)
-                        }
+                        Screens(vm)
+                        PeriodWhistle(vm)
                         vm.finalMoment?.let { f -> FinalMoment(f, onDone = { vm.finalMoment = null }) }
                         vm.fantasyReport?.let { r -> com.bit128.bitsports.ui.FantasyReportMoment(r, onDone = { vm.fantasyReport = null }) }
                         vm.clipReel?.let { r ->
@@ -130,19 +157,180 @@ class MainActivity : ComponentActivity() {
 
 internal fun teamName(abbrev: String) = NhlTeams.byAbbrev(abbrev)?.fullName ?: abbrev
 
+/** How long the LED curtain takes to cover the screen, and to sweep off it again. */
+private const val CURTAIN_IN_MS = 220
+private const val CURTAIN_OUT_MS = 260
+/** A tab switch: a short slide in hard pixel steps. */
+private const val TAB_MS = 210
+
+/**
+ * The app or a game, with an LED curtain between them: opening a game sweeps a column of lit
+ * bulbs across the screen (like the final-horn wipe), swaps what's under it, and sweeps off.
+ * Back closes with the same curtain from the other side; on Android 14 the back gesture pulls the
+ * curtain in with your thumb (predictive back) and lets go if you change your mind.
+ */
+@Composable
+private fun Screens(vm: BitsportsViewModel) {
+    val target = vm.openGameId
+    var shown by remember { mutableStateOf(target) }
+    // 0 clear, 0..1 covering, 1 covered, 1..2 sweeping off.
+    val cover = remember { Animatable(0f) }
+    var fromRight by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val still = rememberReducedMotion()
+    val feel = rememberFeel()
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(target) {
+        if (target == shown) {
+            if (!closing && cover.value > 0f && cover.value < 1f) cover.animateTo(0f, tween(120, easing = LinearEasing))
+            return@LaunchedEffect
+        }
+        if (still) { shown = target; cover.snapTo(0f); return@LaunchedEffect }
+        if (target != null && !closing) { fromRight = false; feel.tap() }
+        if (cover.value > 1f) cover.snapTo(2f - cover.value)
+        cover.animateTo(1f, tween((CURTAIN_IN_MS * (1f - cover.value)).toInt(), easing = LinearEasing))
+        shown = target
+        cover.animateTo(2f, tween(CURTAIN_OUT_MS, easing = LinearEasing))
+        cover.snapTo(0f)
+    }
+
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            try {
+                if (!still) {
+                    feel.tap()
+                    if (cover.value > 1f || cover.value == 0f) { cover.snapTo(0f); fromRight = true }
+                    cover.animateTo(1f, tween((CURTAIN_IN_MS * (1f - cover.value)).toInt(), easing = LinearEasing))
+                }
+                vm.closeGame()
+            } finally {
+                closing = false
+            }
+        }
+    }
+
+    // Registered before the screens' own back handlers, so a sheet inside the game still closes first.
+    PredictiveBackHandler(enabled = shown != null && target != null) { events ->
+        try {
+            events.collect { e ->
+                if (!still) {
+                    fromRight = e.swipeEdge == BackEventCompat.EDGE_RIGHT
+                    cover.snapTo(e.progress.coerceIn(0f, 1f) * 0.45f)
+                }
+            }
+            close()
+        } catch (c: CancellationException) {
+            scope.launch { cover.animateTo(0f, tween(120, easing = LinearEasing)) }
+            throw c
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (shown != null) GameScreen(vm, onBack = { close() }) else AppShell(vm)
+        LedCurtain({ cover.value }, fromRight)
+    }
+}
+
+/**
+ * The curtain itself: a dark LED panel ([cover] 0..1 sweeping on, 1..2 sweeping off) with a
+ * leading edge of lit bulbs in the accent colour. It moves a whole column at a time.
+ */
+@Composable
+private fun LedCurtain(cover: () -> Float, fromRight: Boolean) {
+    val accent = Color(LocalUi.current.accent)
+    val showing by remember { derivedStateOf { cover() > 0f } }
+    if (!showing) return
+    Canvas(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // Nothing under the curtain takes a tap while it's moving.
+            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+        },
+    ) {
+        val v = cover()
+        val cols = 24
+        val cell = size.width / cols
+        val rows = kotlin.math.ceil(size.height / cell).toInt()
+        val span = cols + 2
+        val lead = (v.coerceAtMost(1f) * span).toInt().coerceAtMost(cols)
+        val tail = ((v - 1f).coerceAtLeast(0f) * span).toInt().coerceAtMost(cols)
+        if (lead <= tail) return@Canvas
+        val dot = cell * 0.8f
+        val inset = (cell - dot) / 2
+        val unlit = Color(0xFF161616)
+        for (c in tail until lead) {
+            val x = (if (fromRight) cols - 1 - c else c) * cell
+            drawRect(Color.Black, Offset(x, 0f), Size(cell + 1f, size.height))
+            // The two leading columns burn in the accent, the next one at half; the rest are unlit bulbs.
+            val edge = if (v < 1f) lead - 1 - c else c - tail
+            val color = when {
+                v < 1f && edge == 0 -> accent
+                v < 1f && edge == 1 -> accent.copy(alpha = 0.55f)
+                v >= 1f && edge == 0 -> accent.copy(alpha = 0.55f)
+                else -> unlit
+            }
+            for (r in 0 until rows) {
+                drawRoundRect(color, Offset(x + inset, r * cell + inset), Size(dot, dot), CornerRadius(dot * 0.3f))
+            }
+        }
+    }
+}
+
+/**
+ * The period-end whistle: when one of your teams' games goes to intermission while bitsports is
+ * open (Settings → 8-bit sound effects and haptics decide whether you hear or feel it).
+ */
+@Composable
+private fun PeriodWhistle(vm: BitsportsViewModel) {
+    val feel = rememberFeel()
+    val latest by rememberUpdatedState(feel)
+    LaunchedEffect(vm) {
+        val seen = HashMap<Long, Boolean>()
+        snapshotFlow {
+            val mine = vm.followedAbbrevs()
+            vm.games.filter { it.away.abbrev in mine || it.home.abbrev in mine }
+                .associate { it.id to (it.state.isLive && it.clock?.inIntermission == true) }
+        }.collect { now ->
+            val whistle = now.any { (id, inter) -> inter && seen[id] == false }
+            seen.clear(); seen.putAll(now)
+            if (whistle) latest.whistle()
+        }
+    }
+}
+
 /** Three places: Home (your teams), Sports (everything you watch), Settings (everything you can change). */
 @Composable
 fun AppShell(vm: BitsportsViewModel) {
     if (vm.tab != Tab.HOME) BackHandler { vm.tab = Tab.HOME }
     AskForAlerts(vm)
+    val still = rememberReducedMotion()
     Column(Modifier.fillMaxSize()) {
         TopBar(vm)
-        Box(Modifier.weight(1f)) {
-            when (vm.tab) {
-                Tab.HOME -> HomeTab(vm)
-                Tab.SPORTS -> SportsTab(vm)
-                Tab.FANTASY -> FantasyTab(vm)
-                Tab.SETTINGS -> SettingsTab(vm)
+        AnimatedContent(
+            targetState = vm.tab,
+            transitionSpec = {
+                if (still) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    // A short pixel slide toward the tab you picked, in hard steps, with a stepped fade.
+                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    val slide = tween<IntOffset>(TAB_MS, easing = PixelClock.stepped(6))
+                    (slideInHorizontally(slide) { w -> dir * w / 4 } + fadeIn(tween(TAB_MS, easing = PixelClock.stepped(3)))) togetherWith
+                        (slideOutHorizontally(slide) { w -> -dir * w / 4 } + fadeOut(tween(TAB_MS / 2, easing = PixelClock.stepped(2))))
+                }
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+            label = "tab",
+        ) { tab ->
+            Box(Modifier.fillMaxSize()) {
+                when (tab) {
+                    Tab.HOME -> HomeTab(vm)
+                    Tab.SPORTS -> SportsTab(vm)
+                    Tab.FANTASY -> FantasyTab(vm)
+                    Tab.SETTINGS -> SettingsTab(vm)
+                }
             }
         }
         NowPlaying()
@@ -169,51 +357,120 @@ private fun AskForAlerts(vm: BitsportsViewModel) {
     }
 }
 
+/** Pixelify Sans for the nav labels: rounder than the board type, still pixel. */
+private val NavType = FontFamily(Font(R.font.pixelify_sans, FontWeight.Normal))
+
+// The bezel: a 1-pixel highlight on the lit edge and a 1-pixel shadow on the other, like a panel
+// on an old console. Local tokens (Theme.kt's are shared).
+private val BezelPanel = Color(0xFF080808)
+private val BezelLight = Color(0xFF2E2E2E)
+private val BezelShade = Color(0xFF000000)
+
+/** A pixel bezel: highlight along the top, a line and shadow along the bottom. */
+private fun Modifier.bezel(): Modifier = this.drawBehind {
+    val px = 1.dp.toPx().coerceAtLeast(1f)
+    drawRect(BezelPanel)
+    drawRect(BezelLight, Offset.Zero, Size(size.width, px))
+    drawRect(Line, Offset(0f, size.height - 2 * px), Size(size.width, px))
+    drawRect(BezelShade, Offset(0f, size.height - px), Size(size.width, px))
+}
+
 @Composable
 fun TopBar(vm: BitsportsViewModel) {
     val accent = Color(LocalUi.current.accent)
-    Column {
-        Row(
-            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PuckMark(accent)
-            Spacer(Modifier.width(12.dp))
-            Text("BITSPORTS", color = TextInk, fontFamily = Pixel, fontSize = 16.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-            val live = vm.games.count { it.state.isLive } + vm.espnGames.values.flatten().count { it.isLive }
-            if (live > 0) {
-                Row(Modifier.clickable { vm.tab = Tab.SPORTS }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LiveMarker()
-                    Spacer(Modifier.width(6.dp))
-                    Label("$live", color = Live)
-                }
+    val feel = rememberFeel()
+    Row(
+        Modifier.fillMaxWidth().height(62.dp).bezel().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PuckMark(accent)
+        Spacer(Modifier.width(12.dp))
+        Text("BITSPORTS", color = TextInk, fontFamily = Pixel, fontSize = 16.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+        val live = vm.games.count { it.state.isLive } + vm.espnGames.values.flatten().count { it.isLive }
+        if (live > 0) {
+            Row(
+                Modifier.pixelButton().clickable { feel.tap(); vm.tab = Tab.SPORTS }.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiveMarker()
+                Spacer(Modifier.width(6.dp))
+                Label("$live", color = Live)
             }
         }
-        HorizontalDivider(color = Line, thickness = 1.dp)
     }
 }
+
+/** A raised pixel key: highlight top and left, shadow bottom and right. */
+private fun Modifier.pixelButton(): Modifier = this.drawBehind {
+    val px = 1.dp.toPx().coerceAtLeast(1f)
+    drawRect(Card2)
+    drawRect(BezelLight, Offset.Zero, Size(size.width, px))
+    drawRect(BezelLight, Offset.Zero, Size(px, size.height))
+    drawRect(BezelShade, Offset(0f, size.height - px), Size(size.width, px))
+    drawRect(BezelShade, Offset(size.width - px, 0f), Size(px, size.height))
+}
+
+private val NAV = listOf(Tab.HOME to "home", Tab.SPORTS to "sports", Tab.FANTASY to "fantasy", Tab.SETTINGS to "settings")
 
 @Composable
 private fun BottomNav(vm: BitsportsViewModel) {
     val accent = Color(LocalUi.current.accent)
-    Column {
-        HorizontalDivider(color = Line, thickness = 1.dp)
-        Row(Modifier.fillMaxWidth().background(Ground).height(64.dp)) {
-            listOf(Tab.HOME to "home", Tab.SPORTS to "sports", Tab.FANTASY to "fantasy", Tab.SETTINGS to "settings").forEach { (tab, icon) ->
+    val plain = LocalUi.current.plainHeadings
+    val feel = rememberFeel()
+    val still = rememberReducedMotion()
+    val index = NAV.indexOfFirst { it.first == vm.tab }.coerceAtLeast(0)
+    // The cursor slides between tabs like a menu cursor: in hard steps, not a smooth glide.
+    val pos by animateFloatAsState(
+        index.toFloat(),
+        if (still) snap() else tween(180, easing = PixelClock.stepped(4)),
+        label = "cursor",
+    )
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(64.dp).drawBehind {
+            val px = 1.dp.toPx().coerceAtLeast(1f)
+            drawRect(BezelPanel)
+            drawRect(Line, Offset.Zero, Size(size.width, px))
+            drawRect(BezelLight, Offset(0f, px), Size(size.width, px))
+        },
+    ) {
+        val slot = maxWidth / NAV.size
+        // Snapped to a 2dp grid so it lands on whole pixels of the bezel.
+        val x = ((slot * pos + (slot - 28.dp) / 2).value / 2).toInt() * 2
+        PixelCursor(accent, Modifier.offset(x = x.dp, y = 6.dp))
+        Row(Modifier.fillMaxSize()) {
+            NAV.forEach { (tab, icon) ->
                 val on = vm.tab == tab
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable { vm.tab = tab },
+                    Modifier.weight(1f).fillMaxHeight().clickable {
+                        if (vm.tab != tab) feel.tap()
+                        vm.tab = tab
+                    },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    // A pixel underline marks the current tab, like a cursor on an old menu.
-                    Box(Modifier.width(24.dp).height(3.dp).background(if (on) accent else Color.Transparent))
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(11.dp))
                     PixelIcon(icon, if (on) accent else Muted, 20.dp)
-                    Spacer(Modifier.height(6.dp))
-                    Label(tab.name, color = if (on) TextInk else Muted)
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        tab.name, color = if (on) TextInk else Muted, fontSize = 12.sp,
+                        fontFamily = if (plain) FontFamily.Default else NavType,
+                        fontWeight = if (plain) FontWeight.SemiBold else FontWeight.Normal,
+                        letterSpacing = if (plain) 0.sp else 1.sp,
+                    )
                 }
             }
         }
     }
 }
+
+/** A blocky cursor, 28 x 6dp: a stepped bar with a dark lip under it. */
+@Composable
+private fun PixelCursor(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(28.dp, 6.dp)) {
+        val u = 2.dp.toPx()
+        drawRect(color, Offset(u, 0f), Size(size.width - 2 * u, u))
+        drawRect(color, Offset(0f, u), Size(size.width, u))
+        drawRect(color.copy(alpha = 0.35f), Offset(u, 2 * u), Size(size.width - 2 * u, u))
+    }
+}
+

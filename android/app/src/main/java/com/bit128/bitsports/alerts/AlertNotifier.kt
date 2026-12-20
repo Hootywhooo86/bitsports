@@ -48,9 +48,11 @@ object AlertNotifier {
             },
             NotificationChannel(CH_GOALS_HORN, "Goals (with horn)", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Every goal in your teams' games, with the 8-bit goal horn"; setSound(horn, audio)
+                enableVibration(true); vibrationPattern = com.bit128.bitsports.ui.Haptics.GOAL_PATTERN
             },
             NotificationChannel(CH_GOALS_QUIET, "Goals (quiet)", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Every goal, without the horn"; setSound(null, null)
+                enableVibration(true); vibrationPattern = com.bit128.bitsports.ui.Haptics.GOAL_PATTERN
             },
             NotificationChannel(CH_UPDATES, "Game updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Goal replays, period stats, AI recaps and finals"

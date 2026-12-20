@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bit128.bitsports.Muted
 import com.bit128.bitsports.fantasy.FantasyNight
-import kotlinx.coroutines.delay
 
 /**
  * The Fantasy Report, full screen: for each list, the title card, then every player who played
@@ -35,8 +34,8 @@ fun FantasyReportMoment(nights: List<FantasyNight.ListNight>, onDone: () -> Unit
     var frame by remember { mutableIntStateOf(0) }
     LaunchedEffect(card) {
         frame = 0
-        while (frame < cards[card].first) { delay(110); frame++ }
-        if (card < cards.lastIndex) card++ else { delay(1_200); onDone() }
+        pixelSteps(cards[card].first, PixelClock.STEP) { frame = it }
+        if (card < cards.lastIndex) card++ else { pixelWait(1_200); onDone() }
     }
     val grid = remember(card, frame) { cards[card].second(frame) }
     Box(
