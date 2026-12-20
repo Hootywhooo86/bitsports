@@ -233,6 +233,66 @@ private val ICONS: Map<String, Array<String>> = mapOf(
         "..#####..", ".#..#..#.", "#..###..#", "#.#####.#", "####.####",
         "#.#...#.#", "#.......#", ".#.###.#.", "..#####..",
     ),
+    "play" to arrayOf(
+        ".........", ".##......", ".####....", ".######..", ".#######.",
+        ".######..", ".####....", ".##......", ".........",
+    ),
+    "pause" to arrayOf(
+        ".........", ".###.###.", ".###.###.", ".###.###.", ".###.###.",
+        ".###.###.", ".###.###.", ".###.###.", ".........",
+    ),
+    "stop" to arrayOf(
+        ".........", ".#######.", ".#######.", ".#######.", ".#######.",
+        ".#######.", ".#######.", ".#######.", ".........",
+    ),
+    "close" to arrayOf(
+        "##.....##", "###...###", ".###.###.", "..#####..", "...###...",
+        "..#####..", ".###.###.", "###...###", "##.....##",
+    ),
+    "chevron-left" to arrayOf(
+        ".....##..", "....###..", "...###...", "..###....", ".###.....",
+        "..###....", "...###...", "....###..", ".....##..",
+    ),
+    "chevron-right" to arrayOf(
+        "..##.....", "..###....", "...###...", "....###..", ".....###.",
+        "....###..", "...###...", "..###....", "..##.....",
+    ),
+    "radio" to arrayOf(
+        "........#", "......##.", "....##...", "#########", "#.#.#...#",
+        "##.#..#.#", "#.#.#...#", "#########", ".#.....#.",
+    ),
+    "speaker" to arrayOf(
+        "...#.....", "..##..#..", "####...#.", "####.#.#.", "####.#.#.",
+        "####...#.", "..##..#..", "...#.....", ".........",
+    ),
+    "refresh" to arrayOf(
+        "...###.#.", ".##...##.", ".#...###.", "#........", "#.......#",
+        "#.......#", ".#.....#.", ".##...##.", "...###...",
+    ),
+    "tv" to arrayOf(
+        "..#...#..", "...#.#...", "....#....", "#########", "#.......#",
+        "#.......#", "#.......#", "#########", ".#.....#.",
+    ),
+    "out" to arrayOf(
+        "...#####.", "......##.", ".....#.#.", "....#..#.", "...#...#.",
+        "..#......", ".#.......", "#........", ".........",
+    ),
+    "check" to arrayOf(
+        ".........", "........#", ".......##", "......##.", "#....##..",
+        "##..##...", ".####....", "..##.....", ".........",
+    ),
+    "star" to arrayOf(
+        "....#....", "....#....", "...###...", "#########", ".#######.",
+        "..#####..", "..##.##..", ".##...##.", ".#.....#.",
+    ),
+    "alert" to arrayOf(
+        "....#....", "...###...", "...#.#...", "..##.##..", "..##.##..",
+        ".###.###.", ".#######.", "####.####", "#########",
+    ),
+    "plus" to arrayOf(
+        ".........", "....#....", "....#....", "....#....", ".#######.",
+        "....#....", "....#....", "....#....", ".........",
+    ),
 )
 
 fun sportIconName(i: SportIcon) = when (i) {
@@ -243,14 +303,21 @@ fun sportIconName(i: SportIcon) = when (i) {
     SportIcon.SOCCER -> "soccer"
 }
 
+/**
+ * A pixel icon from [ICONS]. Each cell is a whole number of screen pixels (never a fraction, so
+ * no blur and no overlapping seams); whatever is left over is split evenly around the icon.
+ */
 @Composable
 fun PixelIcon(name: String, color: Color, size: Dp = 18.dp) {
     val rows = ICONS[name] ?: return
     Canvas(Modifier.size(size)) {
-        val cell = this.size.width / rows[0].length
+        val cols = rows[0].length
+        val cell = (minOf(this.size.width / cols, this.size.height / rows.size)).toInt().coerceAtLeast(1).toFloat()
+        val ox = ((this.size.width - cell * cols) / 2).toInt().toFloat()
+        val oy = ((this.size.height - cell * rows.size) / 2).toInt().toFloat()
         rows.forEachIndexed { y, row ->
             row.forEachIndexed { x, ch ->
-                if (ch == '#') drawRect(color, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                if (ch == '#') drawRect(color, Offset(ox + x * cell, oy + y * cell), Size(cell, cell))
             }
         }
     }

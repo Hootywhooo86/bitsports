@@ -2,7 +2,6 @@ package com.bit128.bitsports.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,7 +40,7 @@ internal fun OddsCard(g: Game, o: GameOdds, history: List<OddsSample>, now: Inst
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(if (g.state.isLive) "LIVE ODDS" else "ODDS", color = if (g.state.isLive) Live else TextInk)
                 Spacer(Modifier.weight(1f))
-                Text(listOfNotNull(o.partner, o.updated?.let { ago(it, now) }).joinToString(" · "), color = Muted, fontSize = 12.sp)
+                Text(listOfNotNull(o.partner, o.updated?.let { ago(it, now) }).joinToString(" · "), style = Type.Caption, color = Muted)
             }
             Spacer(Modifier.height(12.dp))
             // The WIN-O-METER: the chance each side wins as the market prices it, and how it's swung.
@@ -68,16 +67,16 @@ internal fun OddsCard(g: Game, o: GameOdds, history: List<OddsSample>, now: Inst
             PixelGrid(board)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (history.size < 2) "Momentum fills in as the odds move during the game." else "Momentum: above the line ${g.away.abbrev}'s chances rose, below it ${g.home.abbrev}'s. Gold dots are goals.",
-                color = Dim, fontSize = 11.sp,
+                if (history.size < 2) "Momentum fills in as the odds move during the game." else "Momentum: above the line ${g.away.abbrev}'s chances rose, below it ${g.home.abbrev}'s. Gold dots are goals.", style = Type.Caption,
+                color = Dim,
             )
             Spacer(Modifier.height(14.dp))
             Header()
-            HorizontalDivider(color = Line)
+            PixelRule()
             TeamRow(g.away.abbrev, o.away, Color(awayInk))
             TeamRow(g.home.abbrev, o.home, Color(homeInk))
             Spacer(Modifier.height(10.dp))
-            Text("19+. Before puck drop: the NHL's betting partner (FanDuel). During the game: DraftKings live odds. For information only; please play responsibly.", color = Dim, fontSize = 11.sp)
+            Text("19+. Before puck drop: the NHL's betting partner (FanDuel). During the game: DraftKings live odds. For information only; please play responsibly.", style = Type.Caption, color = Dim)
         }
     }
 }
@@ -85,9 +84,9 @@ internal fun OddsCard(g: Game, o: GameOdds, history: List<OddsSample>, now: Inst
 @Composable
 private fun Header() {
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Text("", Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
         listOf("TO WIN", "PUCK LINE", "TOTAL").forEach {
-            Text(it, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1.2f))
+            Text(it, style = Type.Caption, color = Muted, modifier = Modifier.weight(1.2f))
         }
     }
 }
@@ -95,7 +94,7 @@ private fun Header() {
 @Composable
 private fun TeamRow(abbrev: String, t: TeamOdds, ink: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(abbrev, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(abbrev, style = Type.Body, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Cell(NhlOddsParser.american(t.moneyLine), null)
         Cell(t.puckLine ?: "–", t.puckLinePrice?.let(NhlOddsParser::american))
         Cell(t.total ?: "–", t.totalPrice?.let(NhlOddsParser::american))
@@ -105,8 +104,8 @@ private fun TeamRow(abbrev: String, t: TeamOdds, ink: Color) {
 @Composable
 private fun RowScope.Cell(main: String, price: String?) {
     Column(Modifier.weight(1.2f)) {
-        Text(main, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        if (price != null) Text(price, color = Muted, fontSize = 12.sp)
+        Text(main, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
+        if (price != null) Text(price, style = Type.Caption, color = Muted)
     }
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -86,18 +85,17 @@ fun AnimationGallery(team: String) {
     // The playoff beard grows a round at a time, so it steps slowly; everything else at the board rate.
     val frame = rememberPixelFrame(if (pick.name == "Playoff beard") PixelClock.STEP * 8 else PixelClock.STEP, keys = arrayOf(pick)) % (pick.frames + 6)
     val grid = remember(pick, frame) { pick.build(frame.coerceAtMost(pick.frames - 1)) }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black).padding(8.dp)) { PixelGrid(grid) }
+    Box(Modifier.fillMaxWidth().pixelPanel(face = Color.Black, border = Line, steps = 2).padding(8.dp)) { PixelGrid(grid) }
     Spacer(Modifier.height(10.dp))
     entries.groupBy { it.group }.forEach { (group, list) ->
-        Text(group, color = Dim, fontSize = 11.sp)
+        Text(group, style = Type.Caption, color = Dim)
         Spacer(Modifier.height(4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             list.forEach { e ->
                 val on = e == pick
                 Text(
-                    e.name, color = if (on) TextInk else Muted, fontSize = 13.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Card3 else Card2)
-                        .border(1.dp, if (on) TextInk else Line, RoundedCornerShape(8.dp))
+                    e.name, style = Type.BodySmall, color = if (on) TextInk else Muted,
+                    modifier = Modifier.clip(PixelShape(1)).pixelPanel(face = if (on) Card3 else Card2, border = if (on) TextInk else Line, hi = if (on) Hi2 else null, steps = 1)
                         .clickable { pick = e }.padding(horizontal = 10.dp, vertical = 7.dp),
                 )
             }

@@ -11,12 +11,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +29,8 @@ import com.bit128.bitsports.alerts.AlertLog
 import com.bit128.bitsports.alerts.AlertNotifier
 import com.bit128.bitsports.alerts.AlertScheduler
 import com.bit128.bitsports.alerts.GameWatchService
+import com.bit128.bitsports.ui.PixelButton
+import com.bit128.bitsports.ui.PixelRule
 import java.time.Duration
 import java.time.Instant
 
@@ -92,7 +90,7 @@ fun AlertCheck(vm: BitsportsViewModel) {
             }
 
             Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = Line)
+            PixelRule()
             Spacer(Modifier.height(10.dp))
             Label("TONIGHT")
             Spacer(Modifier.height(6.dp))
@@ -105,33 +103,27 @@ fun AlertCheck(vm: BitsportsViewModel) {
             val game = vm.favoriteNhlGames().firstOrNull { !it.state.isOver }
             if (game != null && !s.watching) {
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { GameWatchService.start(ctx, game.id); tick++ },
-                    border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                ) { Text("Watch ${game.away.abbrev} @ ${game.home.abbrev} now", color = TextInk, fontWeight = FontWeight.SemiBold) }
+                PixelButton(
+                    "Watch ${game.away.abbrev} @ ${game.home.abbrev} now", { GameWatchService.start(ctx, game.id); tick++ },
+                    icon = "play", modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
 }
 
-private val Good = Color(0xFF5EF2B0)
-
 @Composable
 private fun Check(ok: Boolean, title: String, detail: String, action: String? = null, required: Boolean = true, onAction: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(if (ok) Good else if (required) Live else Warn))
+        CheckLamp(if (ok) Good else if (required) Live else Warn)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = Muted, fontSize = 12.sp)
+            Text(title, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = Type.Caption, color = Muted)
         }
         if (!ok && action != null) {
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = onAction, border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(36.dp),
-            ) { Text(action, color = TextInk, fontSize = 13.sp) }
+            PixelButton(action, onAction, height = 38.dp)
         }
     }
 }
@@ -139,8 +131,8 @@ private fun Check(ok: Boolean, title: String, detail: String, action: String? = 
 @Composable
 private fun InfoRow(label: String, value: String, color: Color = TextInk) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, color = Muted, fontSize = 12.sp, modifier = Modifier.width(92.dp))
-        Text(value, color = color, fontSize = 12.sp)
+        Text(label, style = Type.Caption, color = Muted, modifier = Modifier.width(92.dp))
+        Text(value, style = Type.Caption, color = color)
     }
 }
 
@@ -190,5 +182,16 @@ private data class Status(
             )
         }
 
+    }
+}
+
+/** A pass/fail lamp: a 10dp pixel block with a lit corner. */
+@Composable
+private fun CheckLamp(color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
+        val u = 1.dp.toPx().let { kotlin.math.round(it) }.coerceAtLeast(1f)
+        drawRect(color.darker(0.45f))
+        drawRect(color, androidx.compose.ui.geometry.Offset(u, u), androidx.compose.ui.geometry.Size(size.width - 2 * u, size.height - 2 * u))
+        drawRect(color.lighter(0.6f), androidx.compose.ui.geometry.Offset(u, u), androidx.compose.ui.geometry.Size(2 * u, 2 * u))
     }
 }

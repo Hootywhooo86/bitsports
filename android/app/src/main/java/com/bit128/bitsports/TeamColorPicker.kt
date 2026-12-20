@@ -1,12 +1,13 @@
 package com.bit128.bitsports
 
+import com.bit128.bitsports.ui.pixelPanel
+import com.bit128.bitsports.ui.PixelShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,16 +41,15 @@ internal fun TeamColorPicker(followed: List<String>) {
                 val on = a == team
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (on) Card3 else Card2)
-                        .border(1.dp, if (on) TextInk else Line, RoundedCornerShape(8.dp))
+                        .clip(PixelShape(1))
+                        .pixelPanel(face = if (on) Card3 else Card2, border = if (on) TextInk else Line, hi = if (on) Hi2 else null, steps = 1)
                         .clickable { team = a }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Color(TeamInk.of(a))))
+                    Box(Modifier.size(10.dp).background(Color(TeamInk.of(a))))
                     Spacer(Modifier.width(6.dp))
-                    Text(a, color = if (on) TextInk else Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(a, style = Type.BodySmall, color = if (on) TextInk else Muted, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -75,11 +75,10 @@ internal fun TeamColorPicker(followed: List<String>) {
                         Box(
                             Modifier
                                 .size(32.dp)
-                                .border(2.dp, if (c == current) TextInk else Color.Transparent, RoundedCornerShape(8.dp))
+                                .then(if (c == current) Modifier.pixelPanel(face = Ground, border = TextInk, steps = 2) else Modifier)
                                 .clickable { choose(c) }
                                 .padding(4.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(c)),
+                                .pixelPanel(face = Color(c), border = Color(c).darker(0.4f), hi = Color(c).lighter(0.4f), steps = 1),
                         )
                     }
                 }
@@ -88,9 +87,9 @@ internal fun TeamColorPicker(followed: List<String>) {
         if (TeamInk.picked(team) != null) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Back to $team's own colour",
-                color = Muted, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { choose(null) }.padding(vertical = 6.dp),
+                "Back to $team's own colour", style = Type.BodySmall,
+                color = Muted,
+                modifier = Modifier.clickable { choose(null) }.padding(vertical = 6.dp),
             )
         }
     }

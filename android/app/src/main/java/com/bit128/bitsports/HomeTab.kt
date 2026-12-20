@@ -5,16 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.LaunchedEffect
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -47,7 +41,12 @@ import com.bit128.bitsports.ui.HouseLights
 import com.bit128.bitsports.ui.ZamboniBoard
 import com.bit128.bitsports.ui.LedBoard
 import com.bit128.bitsports.ui.LedGrid
+import com.bit128.bitsports.ui.PixelButton
+import com.bit128.bitsports.ui.PixelButtonFrame
+import com.bit128.bitsports.ui.PixelButtonKind
 import com.bit128.bitsports.ui.PixelFont
+import com.bit128.bitsports.ui.PixelIcon
+import com.bit128.bitsports.ui.PixelRule
 
 /** Home is only about your teams: their games up top, their news under it. Pull down to refresh. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -204,14 +203,12 @@ private fun AlertsOffBanner(vm: BitsportsViewModel) {
         Column(Modifier.padding(16.dp)) {
             Label("GAME ALERTS ARE BLOCKED", color = Warn)
             Spacer(Modifier.height(8.dp))
-            Text(problem!!, color = TextInk, fontSize = 14.sp)
+            Text(problem!!, style = Type.Body, color = TextInk)
             Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { vm.tab = Tab.SETTINGS },
-                shape = RoundedCornerShape(11.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(LocalUi.current.accent), contentColor = Color.Black),
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-            ) { Text("Fix it in Alert check", fontWeight = FontWeight.SemiBold) }
+            PixelButton(
+                "Fix it in Alert check", { vm.tab = Tab.SETTINGS },
+                kind = PixelButtonKind.Filled, modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -243,14 +240,12 @@ private fun YourGames(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
     when {
         vm.teams.isEmpty() -> CardBox {
             InfoLine("Pick the teams you care about and this page becomes just them: their games, their news.")
-            Button(
-                onClick = { vm.tab = Tab.SETTINGS },
-                shape = RoundedCornerShape(11.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(LocalUi.current.accent), contentColor = Color.Black),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth().height(48.dp),
-            ) { Heading("CHOOSE TEAMS", color = Color.Black) }
+            PixelButtonFrame(
+                { vm.tab = Tab.SETTINGS }, kind = PixelButtonKind.Filled, height = 48.dp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth(),
+            ) { ink -> Heading("CHOOSE TEAMS", color = ink) }
         }
-        !vm.gamesLoaded && other.isEmpty() -> CardBox { InfoLine("Loading your games…") }
+        !vm.gamesLoaded && other.isEmpty() -> CardBox { LoadingLine("Loading your games…") }
         else -> {
             val followed = vm.followedAbbrevs()
             nhl.forEachIndexed { i, g ->
@@ -264,8 +259,7 @@ private fun YourGames(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
             if (nhl.isEmpty() && other.isEmpty()) {
                 CardBox {
                     if (vm.gamesError != null && vm.games.isEmpty()) {
-                        InfoLine("Your games show here once the NHL feed answers.", color = Warn)
-                        RetryButton { vm.refreshGames() }
+                        ErrorLine("Your games show here once the NHL feed answers.") { vm.refreshGames() }
                     } else {
                         InfoLine("None of your teams play today.")
                     }
@@ -287,7 +281,7 @@ private fun NextUp(vm: BitsportsViewModel) {
         Column(Modifier.padding(vertical = 6.dp)) {
             Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp)) { Label("NEXT UP") }
             next.forEachIndexed { i, (abbrev, g) ->
-                if (i > 0) HorizontalDivider(color = Line, modifier = Modifier.padding(horizontal = 16.dp))
+                if (i > 0) PixelRule(Modifier.padding(horizontal = 16.dp))
                 val home = g.home.abbrev == abbrev
                 val opp = if (home) g.away.abbrev else g.home.abbrev
                 Row(
@@ -297,8 +291,8 @@ private fun NextUp(vm: BitsportsViewModel) {
                     Crest(teamName(abbrev), 22.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "${com.bit128.bitsports.alerts.AlertCopy.nick(abbrev)} ${if (home) "vs" else "at"} ${com.bit128.bitsports.alerts.AlertCopy.nick(opp)}",
-                        color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        "${com.bit128.bitsports.alerts.AlertCopy.nick(abbrev)} ${if (home) "vs" else "at"} ${com.bit128.bitsports.alerts.AlertCopy.nick(opp)}", style = Type.Title,
+                        color = TextInk,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     Label(whenText(g.startUtc).uppercase())
@@ -312,14 +306,12 @@ private fun NextUp(vm: BitsportsViewModel) {
 @Composable
 private fun AllGamesLink(vm: BitsportsViewModel) {
     val live = vm.games.count { it.state.isLive } + vm.espnGames.values.flatten().count { it.isLive }
-    OutlinedButton(
-        onClick = { vm.tab = Tab.SPORTS },
-        border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-    ) {
+    PixelButtonFrame({ vm.tab = Tab.SPORTS }, Modifier.fillMaxWidth(), height = 48.dp) { ink ->
         Text(
-            if (live > 0) "All games · $live live now ›" else "All of today's games ›",
-            color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            if (live > 0) "All games · $live live now" else "All of today's games",
+            color = ink, style = Type.Body, fontWeight = FontWeight.Bold,
         )
+        Spacer(Modifier.width(8.dp))
+        PixelIcon("chevron-right", ink, 10.dp)
     }
 }

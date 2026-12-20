@@ -7,8 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,7 +26,10 @@ import com.bit128.bitsports.nhl.LeaderBoard
 import com.bit128.bitsports.nhl.NhlTeams
 import com.bit128.bitsports.nhl.StandingRow
 import com.bit128.bitsports.ui.HockeyBoard
+import com.bit128.bitsports.ui.IconLabel
 import com.bit128.bitsports.ui.PixelJersey
+import com.bit128.bitsports.ui.PixelRule
+import com.bit128.bitsports.ui.PixelShape
 
 // Hockey beyond tonight's games: where your teams sit, the standings, and the league leaders.
 
@@ -50,7 +51,7 @@ fun YourTeamsCards(vm: BitsportsViewModel) {
     SectionHead("YOUR TEAMS", "Standings")
     CardBox {
         mine.forEachIndexed { i, t ->
-            if (i > 0) HorizontalDivider(color = Line)
+            if (i > 0) PixelRule()
             val (c1, c2) = colorsOf(t.abbrev)
             Row(
                 Modifier.fillMaxWidth().clickable { vm.sportsLeague = "nhl"; vm.nhlView = 1; vm.tab = Tab.SPORTS }.padding(16.dp, 14.dp),
@@ -59,9 +60,9 @@ fun YourTeamsCards(vm: BitsportsViewModel) {
                 PixelJersey(c1, c2, 34.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(AlertCopy.nick(t.abbrev), color = TextInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(AlertCopy.nick(t.abbrev), style = Type.Title, color = TextInk)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${ordinal(t.divisionRank)} in the ${t.division} · ${t.record}", color = Muted, fontSize = 13.sp)
+                        Text("${ordinal(t.divisionRank)} in the ${t.division} · ${t.record}", style = Type.BodySmall, color = Muted)
                         vm.rankMoves[t.abbrev]?.let { Spacer(Modifier.width(6.dp)); RankArrow(it) }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -74,7 +75,7 @@ fun YourTeamsCards(vm: BitsportsViewModel) {
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("${t.points}", color = TextInk, fontFamily = Pixel, fontSize = 28.sp)
+                    Text("${t.points}", style = Type.Score, color = TextInk, fontSize = 36.sp)
                     Label(listOfNotNull("PTS", t.streak).joinToString(" · "))
                 }
             }
@@ -98,7 +99,7 @@ private fun FormDots(l10: String, color: Color) {
             repeat(l) { drawRect(color.copy(alpha = 0.22f), Offset(x, 0f), Size(s, s)); x += step }
         }
         Spacer(Modifier.width(8.dp))
-        Text("L10 $l10", color = Dim, fontSize = 11.sp)
+        Text("L10 $l10", style = Type.Caption, color = Dim)
     }
 }
 
@@ -110,9 +111,8 @@ fun StandingsView(vm: BitsportsViewModel) {
     if (rows.isEmpty()) {
         CardBox {
             if (vm.leagueError != null) {
-                InfoLine(vm.leagueError!!, color = Warn)
-                RetryButton { vm.refreshLeague() }
-            } else InfoLine("Loading standings…")
+                ErrorLine(vm.leagueError!!) { vm.refreshLeague() }
+            } else LoadingLine("Loading standings…")
         }
         return
     }
@@ -138,7 +138,7 @@ fun StandingsView(vm: BitsportsViewModel) {
         }
         else -> StandingsTable("NHL", rows.sortedBy { it.leagueRank }, followed, maxPts, lineAfter = null)
     }
-    Text("Points bars are out of the league's best (${maxPts}). Dashes mark the playoff line.", color = Dim, fontSize = 12.sp)
+    Text("Points bars are out of the league's best (${maxPts}). Dashes mark the playoff line.", style = Type.Caption, color = Dim)
 }
 
 private val DIVISION_ORDER = listOf("Atlantic", "Metropolitan", "Central", "Pacific")
@@ -161,23 +161,23 @@ private fun StandingsTable(title: String, rows: List<StandingRow>, followed: Set
                     Modifier.fillMaxWidth().background(if (mine) Card2 else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}", color = if (mine) accent else Dim, fontFamily = Pixel, fontSize = 12.sp, modifier = Modifier.width(20.dp))
+                    Text("${i + 1}", style = Type.Score, color = if (mine) accent else Dim, fontSize = 16.sp, modifier = Modifier.width(20.dp))
                     // Moved since an earlier day: a little arrow shoots up or down.
                     Box(Modifier.width(13.dp)) { moves[t.abbrev]?.let { RankArrow(it) } }
                     Crest(colorsOf(t.abbrev), 16.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            NhlTeams.byAbbrev(t.abbrev)?.nickname ?: t.name, color = TextInk, fontSize = 14.sp,
+                            NhlTeams.byAbbrev(t.abbrev)?.nickname ?: t.name, style = Type.Body, color = TextInk,
                             fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(4.dp))
                         PointsBar(t.points, maxPts, ledOf(t.abbrev))
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text("${t.gamesPlayed}", color = Muted, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.width(28.dp))
+                    Text("${t.gamesPlayed}", style = Type.BodySmall, color = Muted, textAlign = TextAlign.End, modifier = Modifier.width(28.dp))
                     Spacer(Modifier.width(12.dp))
-                    Text("${t.points}", color = TextInk, fontFamily = Pixel, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.width(36.dp))
+                    Text("${t.points}", style = Type.Score, color = TextInk, fontSize = 21.sp, textAlign = TextAlign.End, modifier = Modifier.width(36.dp))
                 }
             }
         }
@@ -206,7 +206,7 @@ private fun PointsBar(points: Int, max: Int, color: Color) {
         val gap = 1.5f
         val w = (size.width - gap * (blocks - 1)) / blocks
         for (i in 0 until blocks) {
-            drawRect(if (i < lit) color else Color(0xFF1E1E1E), Offset(i * (w + gap), 0f), Size(w, size.height))
+            drawRect(if (i < lit) color else Unlit, Offset(i * (w + gap), 0f), Size(w, size.height))
         }
     }
 }
@@ -218,9 +218,8 @@ fun LeadersView(vm: BitsportsViewModel) {
     if (boards.isEmpty()) {
         CardBox {
             if (vm.leagueError != null) {
-                InfoLine(vm.leagueError!!, color = Warn)
-                RetryButton { vm.refreshLeague() }
-            } else InfoLine("Loading league leaders…")
+                ErrorLine(vm.leagueError!!) { vm.refreshLeague() }
+            } else LoadingLine("Loading league leaders…")
         }
         return
     }
@@ -240,7 +239,7 @@ private fun LeaderCard(b: LeaderBoard, followed: Set<String>) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Label(b.label.uppercase(), color = TextInk)
                 Spacer(Modifier.weight(1f))
-                Label(if (open) "TOP 10 ‹" else "TOP 5 ›")
+                IconLabel(if (open) "chevron-left" else "chevron-right", if (open) "TOP 10" else "TOP 5", iconAfter = true)
             }
             b.leaders.take(if (open) 10 else 5).forEachIndexed { i, p ->
                 val mine = p.team in followed
@@ -248,22 +247,21 @@ private fun LeaderCard(b: LeaderBoard, followed: Set<String>) {
                     Modifier.fillMaxWidth().background(if (mine) Card2 else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}", color = if (i == 0) accent else Dim, fontFamily = Pixel, fontSize = 12.sp, modifier = Modifier.width(24.dp))
+                    Text("${i + 1}", style = Type.Score, color = if (i == 0) accent else Dim, fontSize = 16.sp, modifier = Modifier.width(24.dp))
                     val (c1, c2) = colorsOf(p.team)
                     Box(
-                        Modifier.size(width = 30.dp, height = 22.dp).clip(RoundedCornerShape(4.dp)).background(c1),
+                        Modifier.size(width = 30.dp, height = 22.dp).clip(PixelShape(1)).background(c1),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(p.number?.toString() ?: "", color = if (c1.luminance() > 0.45f) Color.Black else Color.White,
-                            fontFamily = Pixel, fontSize = 11.sp)
+                        Text(p.number?.toString() ?: "", style = Type.Score, color = if (c1.luminance() > 0.45f) Color.Black else Color.White, fontSize = 14.sp)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, color = TextInk, fontSize = 14.sp, fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
+                        Text(p.name, style = Type.Body, color = TextInk, fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${p.team} · ${p.pos}", color = Muted, fontSize = 12.sp)
+                        Text("${p.team} · ${p.pos}", style = Type.Caption, color = Muted)
                     }
-                    Text(p.value, color = TextInk, fontFamily = Pixel, fontSize = if (i == 0) 20.sp else 15.sp)
+                    Text(p.value, style = Type.Score, color = TextInk, fontSize = if (i == 0) 26.sp else 20.sp)
                 }
             }
         }

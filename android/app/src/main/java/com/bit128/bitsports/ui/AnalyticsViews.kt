@@ -2,8 +2,6 @@ package com.bit128.bitsports.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,11 +48,11 @@ fun WinProbCard(g: Game, d: GameDetail, homeShare: Double?, mine: String?) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
                     Label("$me TO WIN", color = Color(mi))
-                    Text(pct(myNow), color = TextInk, fontFamily = Pixel, fontSize = 40.sp)
+                    Text(pct(myNow), style = Type.Score, color = TextInk, fontSize = 52.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Label(them, color = Color(ti))
-                    Text(pct(1 - myNow), color = TextInk, fontFamily = Pixel, fontSize = 20.sp)
+                    Text(pct(1 - myNow), style = Type.Score, color = TextInk, fontSize = 26.sp)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -64,7 +62,7 @@ fun WinProbCard(g: Game, d: GameDetail, homeShare: Double?, mine: String?) {
                 Spacer(Modifier.height(6.dp))
                 val goalFor = s.goalTeam
                 val ifMine = if (mineHome) s.ifGoal else 1 - s.ifGoal
-                Text("A ${goalFor} goal now makes it ${pct(if (goalFor == me) ifMine else 1 - ifMine)} for $goalFor", color = Muted, fontSize = 12.sp)
+                Text("A ${goalFor} goal now makes it ${pct(if (goalFor == me) ifMine else 1 - ifMine)} for $goalFor", style = Type.Caption, color = Muted)
             }
             Spacer(Modifier.height(10.dp))
             PixelGrid(remember(s, mineHome) { AnalyticsLeds.winProb(s.timeline, mineHome, mi, ti) })
@@ -105,10 +103,10 @@ fun WinProbCard(g: Game, d: GameDetail, homeShare: Double?, mine: String?) {
 
 @Composable
 private fun Tile(label: String, big: String, small: String?, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(8.dp)).background(Card2).padding(10.dp)) {
-        Text(label, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(big, color = TextInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        small?.let { Text(it, color = Dim, fontSize = 11.sp, maxLines = 1) }
+    Column(modifier.pixelPanel(face = Card2, border = Line, hi = Hi, steps = 1).padding(10.dp)) {
+        Text(label, style = Type.Label, color = Muted, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(big, color = TextInk, style = Type.Score, fontSize = 26.sp)
+        small?.let { Text(it, style = Type.Caption, color = Dim, maxLines = 1) }
     }
 }
 
@@ -122,19 +120,19 @@ fun ChancesCard(g: Game, d: GameDetail, x: GameExtras?) {
     CardBox {
         Column(Modifier.padding(16.dp)) {
             Row { Label("EXPECTED GOALS"); Spacer(Modifier.weight(1f))
-                Text("%.1f".format(Locale.ROOT, c.awayXg), color = Color(ai), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(" · ", color = Dim, fontSize = 13.sp)
-                Text("%.1f".format(Locale.ROOT, c.homeXg), color = Color(hi), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                Text("%.1f".format(Locale.ROOT, c.awayXg), style = Type.BodySmall, color = Color(ai), fontWeight = FontWeight.Bold)
+                Text(" · ", style = Type.BodySmall, color = Dim)
+                Text("%.1f".format(Locale.ROOT, c.homeXg), style = Type.BodySmall, color = Color(hi), fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(6.dp))
             PixelGrid(remember(c) { AnalyticsLeds.xgRace(c, ai, hi) })
             Spacer(Modifier.height(10.dp))
             @Composable fun row(label: String, a: String, h: String, better: Int) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(a, color = if (better < 0) Color(ai) else TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(88.dp))
-                    Text(label, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    Text(h, color = if (better > 0) Color(hi) else TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(88.dp))
+                    Text(a, style = Type.Body, color = if (better < 0) Color(ai) else TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(88.dp))
+                    Text(label, style = Type.Caption, color = Muted, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text(h, style = Type.Body, color = if (better > 0) Color(hi) else TextInk, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(88.dp))
                 }
-                HorizontalDivider(color = Line)
+                PixelRule()
             }
             fun cmp(a: Double, h: Double) = if (a > h) -1 else if (h > a) 1 else 0
             row("EXPECTED GOALS", "%.1f".format(Locale.ROOT, c.awayXg), "%.1f".format(Locale.ROOT, c.homeXg), cmp(c.awayXg, c.homeXg))
@@ -158,7 +156,7 @@ fun ChancesCard(g: Game, d: GameDetail, x: GameExtras?) {
                 stat(k)?.let { row(l, it.away, it.home, if (k == "Penalty min") 0 else cmp(it.away.toDoubleOrNull() ?: 0.0, it.home.toDoubleOrNull() ?: 0.0)) }
             }
             Spacer(Modifier.height(6.dp))
-            Text("Expected goals: bitsports' model from this season's NHL shots (distance, angle, shot type, strength).", color = Dim, fontSize = 11.sp)
+            Text("Expected goals: bitsports' model from this season's NHL shots (distance, angle, shot type, strength).", style = Type.Caption, color = Dim)
         }
     }
 }
@@ -182,16 +180,16 @@ fun TapeCard(g: Game, all: Map<String, Tape>) {
             ).forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(r.title, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(r.sub, color = Dim, fontSize = 11.sp)
+                        Text(r.title, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
+                        Text(r.sub, style = Type.Caption, color = Dim)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Row {
-                            Text(r.fmt(r.sel(a)), color = Color(ai), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(" · ", color = Dim, fontSize = 14.sp)
-                            Text(r.fmt(r.sel(h)), color = Color(hi), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(r.fmt(r.sel(a)), style = Type.Body, color = Color(ai), fontWeight = FontWeight.Bold)
+                            Text(" · ", style = Type.Body, color = Dim)
+                            Text(r.fmt(r.sel(h)), style = Type.Body, color = Color(hi), fontWeight = FontWeight.Bold)
                         }
-                        Text("${ord(a.ranks[r.key] ?: 0)} · ${ord(h.ranks[r.key] ?: 0)}", color = Dim, fontSize = 11.sp)
+                        Text("${ord(a.ranks[r.key] ?: 0)} · ${ord(h.ranks[r.key] ?: 0)}", style = Type.Caption, color = Dim)
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -199,9 +197,9 @@ fun TapeCard(g: Game, all: Map<String, Tape>) {
                 PixelGrid(remember(r.key, a, h) { AnalyticsLeds.tapeTrack(r.sel(a), r.sel(h), lo, hiV, ai, hi) })
                 Spacer(Modifier.height(12.dp))
             }
-            Row { Text("BEHIND", color = Dim, fontSize = 10.sp); Spacer(Modifier.weight(1f)); Text("LEAGUE", color = Dim, fontSize = 10.sp); Spacer(Modifier.weight(1f)); Text("AHEAD", color = Dim, fontSize = 10.sp) }
+            Row { Text("BEHIND", style = Type.Label, color = Dim); Spacer(Modifier.weight(1f)); Text("LEAGUE", style = Type.Label, color = Dim); Spacer(Modifier.weight(1f)); Text("AHEAD", style = Type.Label, color = Dim) }
             Spacer(Modifier.height(6.dp))
-            Text("Data: MoneyPuck.com", color = Dim, fontSize = 11.sp)
+            Text("Data: MoneyPuck.com", style = Type.Caption, color = Dim)
         }
     }
 }

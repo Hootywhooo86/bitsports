@@ -2,8 +2,6 @@ package com.bit128.bitsports.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,18 +32,18 @@ fun StartingLinesView(g: Game, all: Map<String, Pair<StartingLines, Set<String>>
         val ink = Color(TeamInk.of(team))
         CardBox {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(team, color = ink, fontFamily = Pixel, fontSize = 14.sp)
+                Text(team, style = Type.Score, color = ink, fontSize = 18.sp)
                 Spacer(Modifier.height(6.dp))
                 fun last(n: String) = n.substringAfter(' ', n)
                 @Composable fun row(tag: String, names: List<String>, key: String?, small: Boolean = false) {
                     Row(Modifier.fillMaxWidth().padding(vertical = if (small) 3.dp else 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(tag, color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
-                        Text(names.joinToString(" · ") { last(it) + if (it in lines.gtd) "?" else "" },
+                        Text(tag, style = Type.Caption, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
+                        Text(names.joinToString(" · ") { last(it) + if (it in lines.gtd) "?" else "" }, style = Type.Body,
                             color = if (small) Muted else TextInk, fontSize = if (small) 12.sp else 14.sp,
                             fontWeight = if (small) FontWeight.Normal else FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         if (key != null && key in fresh) {
-                            Text("NEW", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Card3).padding(horizontal = 5.dp, vertical = 1.dp))
+                            Text("NEW", style = Type.Label, color = ink, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(PixelShape(1)).background(Card3).padding(horizontal = 5.dp, vertical = 1.dp))
                         }
                     }
                 }
@@ -53,23 +51,23 @@ fun StartingLinesView(g: Game, all: Map<String, Pair<StartingLines, Set<String>>
                 lines.defense.forEachIndexed { i, l -> row("D${i + 1}", l, "d${i + 1}") }
                 if (lines.goalies.isNotEmpty()) {
                     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("G", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
-                        Text(last(lines.goalies.first()), color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("  STARTS", color = Color(0xFF7ED957), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        lines.goalies.getOrNull(1)?.let { Text("   backup ${last(it)}", color = Muted, fontSize = 12.sp) }
+                        Text("G", style = Type.Label, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
+                        Text(last(lines.goalies.first()), style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
+                        Text("  STARTS", style = Type.Label, color = Free, fontWeight = FontWeight.Bold)
+                        lines.goalies.getOrNull(1)?.let { Text("   backup ${last(it)}", style = Type.Caption, color = Muted) }
                     }
                 }
-                HorizontalDivider(color = Line, modifier = Modifier.padding(vertical = 6.dp))
+                PixelRule(Modifier.padding(vertical = 6.dp))
                 lines.pp.forEachIndexed { i, l -> row("PP${i + 1}", l, "pp${i + 1}", small = true) }
                 lines.pk.forEachIndexed { i, l -> row("PK${i + 1}", l, null, small = true) }
                 if (lines.injured.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
-                    Text("Out: " + lines.injured.joinToString(", ") { last(it) }, color = Warn, fontSize = 12.sp)
+                    Text("Out: " + lines.injured.joinToString(", ") { last(it) }, style = Type.Caption, color = Warn)
                 }
                 Spacer(Modifier.height(6.dp))
                 val time = lines.updated?.let { DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.CANADA).format(it.atZone(ZoneId.systemDefault())) }
                 Text(listOfNotNull("Daily Faceoff", lines.source?.let { "via $it" }, time).joinToString(" · ") +
-                    if (lines.gtd.isNotEmpty()) " · ? game-time decision" else "", color = Dim, fontSize = 11.sp)
+                    if (lines.gtd.isNotEmpty()) " · ? game-time decision" else "", style = Type.Caption, color = Dim)
             }
         }
         Spacer(Modifier.height(10.dp))

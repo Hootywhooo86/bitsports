@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bit128.bitsports.Muted
+import com.bit128.bitsports.Type
 import com.bit128.bitsports.fantasy.FantasyNight
 
 /**
@@ -43,6 +44,6 @@ fun FantasyReportMoment(nights: List<FantasyNight.ListNight>, onDone: () -> Unit
         contentAlignment = Alignment.Center,
     ) {
         LedBoard(grid)
-        Text("Tap to skip", color = Muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter))
+        Text("Tap to skip", style = Type.Caption, color = Muted, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }

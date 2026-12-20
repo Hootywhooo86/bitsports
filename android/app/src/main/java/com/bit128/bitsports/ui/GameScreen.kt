@@ -1,17 +1,11 @@
 package com.bit128.bitsports.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,14 +24,11 @@ import com.bit128.bitsports.ai.AiResult
 import com.bit128.bitsports.ai.FamilyAi
 import com.bit128.bitsports.alerts.AlertCopy
 import com.bit128.bitsports.alerts.AlertPlanner
-import com.bit128.bitsports.alerts.GameWatchService
 import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.nhl.GameAnalysis
 import com.bit128.bitsports.nhl.GameDetail
 import com.bit128.bitsports.nhl.GameExtras
 import com.bit128.bitsports.nhl.GoalEvent
-import com.bit128.bitsports.nhl.NhlRadio
-import com.bit128.bitsports.radio.RadioService
 import com.bit128.bitsports.nhl.NhlTeams
 import com.bit128.bitsports.nhl.OnIce
 import com.bit128.bitsports.nhl.PlayText
@@ -64,9 +54,9 @@ fun GameScreen(vm: BitsportsViewModel, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack).padding(horizontal = 10.dp),
+                    Modifier.heightIn(min = 44.dp).clip(PixelShape(1)).clickable(onClick = onBack).padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
-                ) { Label("‹ BACK", color = TextInk) }
+                ) { IconLabel("chevron-left", "BACK", color = TextInk) }
                 Spacer(Modifier.weight(1f))
                 val stale = d?.fetchedAt?.let { AlertPlanner.staleLabel(it, vm.now) }
                 val note = when {
@@ -75,22 +65,20 @@ fun GameScreen(vm: BitsportsViewModel, onBack: () -> Unit) {
                     game?.state?.isLive == true -> stale ?: "Live · new plays as the NHL posts them (~20s)"
                     else -> stale ?: ""
                 }
-                Text(note, color = if (vm.detailError != null && d == null) Warn else Muted, fontSize = 12.sp,
+                Text(note, style = Type.Caption, color = if (vm.detailError != null && d == null) Warn else Muted,
                     modifier = Modifier.padding(end = 8.dp))
             }
-            HorizontalDivider(color = Line)
+            PixelRule()
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(20.dp))
             if (game == null) {
-                Text("Loading game…", color = Muted, fontSize = 14.sp)
+                PixelLoading("Loading game…", inset = false)
                 return@Column
             }
             Board(game, x, vm.boardFlash)
             Spacer(Modifier.height(12.dp))
-            WatchButton(game, vm.followedAbbrevs())
-            WatchLive(vm, game, d, x)
-            ListenButtons(game, vm.followedAbbrevs(), vm.ui.radioUrl)
+            MediaBar(vm, game, d, x)
             if (vm.ui.showOdds) vm.odds?.let { OddsCard(game, it, vm.oddsHistory, vm.now) }
             Spacer(Modifier.height(16.dp))
             Segmented(GameTab.entries.map { it.label }, tab.ordinal) { tab = GameTab.entries[it] }
@@ -125,7 +113,7 @@ private fun Board(g: Game, x: GameExtras?, flash: HockeyBoard.Flash? = null) {
                     if (g.state.isLive) LiveMarker() else Label(if (hasScore) "SOG" else "AT")
                     if (hasScore) {
                         Spacer(Modifier.height(4.dp))
-                        Text("${g.away.sog ?: 0}–${g.home.sog ?: 0}", color = Muted, fontFamily = Pixel, fontSize = 13.sp)
+                        Text("${g.away.sog ?: 0}–${g.home.sog ?: 0}", style = Type.Score, color = Muted, fontSize = 17.sp)
                     }
                 }
                 TeamBlock(g.home.abbrev, x?.home, Modifier.weight(1f))
@@ -140,81 +128,8 @@ private fun TeamBlock(abbrev: String, t: TeamExtras?, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         PixelJersey(c1, c2, 40.dp)
         Spacer(Modifier.height(8.dp))
-        Text(AlertCopy.nick(abbrev), color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        t?.record?.let { Text(it, color = Muted, fontSize = 12.sp) }
-    }
-}
-
-/**
- * Listen live to the radio call: your team's station first (or the station you set in Settings),
- * else both teams'. Stations with a stream (880 CHED) play right here, with the screen off too;
- * the rest open the broadcaster's own page.
- */
-@Composable
-private fun ListenButtons(g: Game, followed: Set<String>, custom: String) {
-    if (g.state.isOver) return
-    val ctx = LocalContext.current
-    val radio by RadioService.state.collectAsState()
-    val mine = listOf(g.away.abbrev, g.home.abbrev).filter { it in followed }
-    val teams = mine.ifEmpty { listOf(g.away.abbrev, g.home.abbrev) }
-    val accent = Color(LocalUi.current.accent)
-    Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        teams.forEach { abbrev ->
-            val station = NhlRadio.forTeam(abbrev, if (abbrev in mine) custom else null)
-            val stream = station.stream
-            val on = stream != null && radio.url == stream && radio.status != RadioService.Status.IDLE
-            val sounding = on && (radio.status == RadioService.Status.PLAYING || radio.status == RadioService.Status.CONNECTING)
-            val label = when {
-                !on -> "\u266A Listen live \u00B7 $abbrev"
-                radio.status == RadioService.Status.CONNECTING -> "Connecting\u2026"
-                radio.status == RadioService.Status.FAILED -> "\u21BB Try again \u00B7 $abbrev"
-                radio.status == RadioService.Status.PAUSED -> "\u25B6 Play \u00B7 $abbrev"
-                else -> "\u25A0 Stop \u00B7 $abbrev"
-            }
-            val name = if (station.official) station.name else if (abbrev in mine && custom.isNotBlank()) "Your station" else "Find the radio call"
-            OutlinedButton(
-                onClick = {
-                    when {
-                        stream == null -> ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(station.url)))
-                        sounding -> RadioService.stop(ctx)
-                        else -> RadioService.play(ctx, station.name, stream, abbrev)
-                    }
-                },
-                border = BorderStroke(1.dp, if (on) accent else Line2), shape = RoundedCornerShape(11.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, color = TextInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (on && radio.status == RadioService.Status.PLAYING) "$name \u00B7 LIVE" else name,
-                        color = if (on) accent else Muted, fontSize = 11.sp)
-                }
-            }
-        }
-    }
-}
-
-/** Starts the background watcher (mini scoreboard + alerts) for a game that isn't over. */
-@Composable
-private fun WatchButton(g: Game, followed: Set<String>) {
-    if (g.state.isOver || !g.scheduleOk) return
-    val ctx = LocalContext.current
-    var started by remember(g.id) { mutableStateOf(false) }
-    val yours = g.away.abbrev in followed || g.home.abbrev in followed
-    OutlinedButton(
-        onClick = { started = GameWatchService.start(ctx, g.id) },
-        enabled = !started,
-        border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-    ) {
-        Text(
-            when {
-                started -> "Watching · mini scoreboard is in your notifications"
-                yours -> "Watch now · auto-starts 15 min before puck drop"
-                else -> "Watch this game with alerts"
-            },
-            color = if (started) Muted else TextInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        )
+        Text(AlertCopy.nick(abbrev), style = Type.Title, color = TextInk, textAlign = TextAlign.Center)
+        t?.record?.let { Text(it, style = Type.Caption, color = Muted) }
     }
 }
 
@@ -240,18 +155,10 @@ private fun GameTabContent(g: Game, d: GameDetail?, x: GameExtras?, onClip: (Lis
     val goals = GameAnalysis.goals(d)
     Spacer(Modifier.height(32.dp))
     SectionHead("GOALS", if (goals.isEmpty()) "None yet" else "${goals.size}")
-    // Every goal's clip back to back, with the overlays: the game in a couple of minutes.
-    goals.firstOrNull { it.clipUrl != null }?.let { first ->
-        OutlinedButton(
-            onClick = { onClip(goals, first) },
-            border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-        ) { Text("▶ Watch every goal", color = TextInk, fontWeight = FontWeight.SemiBold) }
-        Spacer(Modifier.height(10.dp))
-    }
+    // Every goal's clip back to back lives in the media bar's CLIPS key.
     if (goals.isNotEmpty()) CardBox {
         goals.forEachIndexed { i, goal ->
-            if (i > 0) HorizontalDivider(color = Line)
+            if (i > 0) PixelRule()
             GoalRow(goal) { onClip(goals, goal) }
         }
     }
@@ -261,11 +168,11 @@ private fun GameTabContent(g: Game, d: GameDetail?, x: GameExtras?, onClip: (Lis
         SectionHead("THREE STARS", "")
         CardBox {
             d.threeStars.forEachIndexed { i, s ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label("★".repeat(i + 1).padEnd(3, ' '), color = Warn)
+                    Row(Modifier.width(40.dp)) { repeat(i + 1) { PixelIcon("star", Warn, 12.dp); Spacer(Modifier.width(1.dp)) } }
                     Spacer(Modifier.width(12.dp))
-                    Text(s, color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(s, style = Type.Body, color = TextInk, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -315,8 +222,8 @@ private fun OnIceSection(g: Game, x: GameExtras) {
                         list.sortedBy { if (goalieIds.containsKey(it.playerId)) 1 else 0 }.joinToString("  ·  ") { s ->
                             val n = people[s.playerId]?.number ?: goalieIds[s.playerId]?.number
                             (n?.let { "#$it " } ?: "") + s.name.substringAfterLast(' ')
-                        },
-                        color = TextInk, fontSize = 13.sp, lineHeight = 18.sp,
+                        }, style = Type.BodySmall,
+                        color = TextInk, lineHeight = 18.sp,
                     )
                 }
             }
@@ -328,7 +235,7 @@ private fun OnIceSection(g: Game, x: GameExtras) {
 @Composable
 private fun Matchup(g: Game, x: GameExtras?) {
     if (x == null) {
-        Text("Loading the matchup…", color = Muted, fontSize = 14.sp)
+        PixelLoading("Loading the matchup…", inset = false)
         return
     }
     val ac = ledColor(colorsOf(g.away.abbrev).first, colorsOf(g.away.abbrev).second)
@@ -338,18 +245,18 @@ private fun Matchup(g: Game, x: GameExtras?) {
         Column(Modifier.padding(16.dp)) {
             for ((abbrev, t, c) in listOf(Triple(g.away.abbrev, x.away, ac), Triple(g.home.abbrev, x.home, hc))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(AlertCopy.nick(abbrev), color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(96.dp),
+                    Text(AlertCopy.nick(abbrev), style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(96.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     ResultStrip(t.recent, c)
                     Spacer(Modifier.weight(1f))
-                    Text(listOfNotNull(t.last10, t.streak).joinToString(" · "), color = Muted, fontSize = 12.sp)
+                    Text(listOfNotNull(t.last10, t.streak).joinToString(" · "), style = Type.Caption, color = Muted)
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            Text("Last 10 games, oldest first · full block = win, half = OT loss", color = Dim, fontSize = 11.sp)
+            Text("Last 10 games, oldest first · full block = win, half = OT loss", style = Type.Caption, color = Dim)
             if (x.seriesAwayWins != null && x.seriesHomeWins != null && (x.seriesAwayWins + x.seriesHomeWins) > 0) {
                 Spacer(Modifier.height(8.dp))
-                Text("Season series: ${g.away.abbrev} ${x.seriesAwayWins} – ${x.seriesHomeWins} ${g.home.abbrev}", color = TextInk, fontSize = 13.sp)
+                Text("Season series: ${g.away.abbrev} ${x.seriesAwayWins} – ${x.seriesHomeWins} ${g.home.abbrev}", style = Type.BodySmall, color = TextInk)
             }
         }
     }
@@ -363,16 +270,16 @@ private fun Matchup(g: Game, x: GameExtras?) {
         SectionHead("PLAYERS TO WATCH", "Season")
         CardBox {
             x.leaders.forEachIndexed { i, l ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(l.awayName, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(l.awayValue, color = Muted, fontFamily = Pixel, fontSize = 14.sp)
+                        Text(l.awayName, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(l.awayValue, style = Type.Score, color = Muted, fontSize = 18.sp)
                     }
                     Label(l.label.uppercase())
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text(l.homeName, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(l.homeValue, color = Muted, fontFamily = Pixel, fontSize = 14.sp)
+                        Text(l.homeName, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(l.homeValue, style = Type.Score, color = Muted, fontSize = 18.sp)
                     }
                 }
             }
@@ -387,11 +294,11 @@ private fun Matchup(g: Game, x: GameExtras?) {
                 for ((i, gs) in listOf(goalies.first, goalies.second).withIndex()) {
                     Column(Modifier.weight(1f), horizontalAlignment = if (i == 0) Alignment.Start else Alignment.End) {
                         if (gs == null) {
-                            Text("–", color = Muted)
+                            Text("–", style = Type.Body, color = Muted)
                         } else {
-                            Text("${gs.number?.let { "#$it " }.orEmpty()}${gs.name}", color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(gs.record, color = Muted, fontSize = 12.sp)
-                            Text("%.2f GAA · .%03d".format(gs.gaa, (gs.svPct * 1000).toInt()), color = Muted, fontSize = 12.sp)
+                            Text("${gs.number?.let { "#$it " }.orEmpty()}${gs.name}", style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
+                            Text(gs.record, style = Type.Caption, color = Muted)
+                            Text("%.2f GAA · .%03d".format(gs.gaa, (gs.svPct * 1000).toInt()), style = Type.Caption, color = Muted)
                         }
                     }
                 }
@@ -417,8 +324,8 @@ private fun GameInfo(g: Game, x: GameExtras) {
         Column(Modifier.padding(16.dp)) {
             lines.forEach { (k, v) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(k, color = Muted, fontSize = 13.sp, modifier = Modifier.width(110.dp))
-                    Text(v, color = TextInk, fontSize = 13.sp)
+                    Text(k, style = Type.BodySmall, color = Muted, modifier = Modifier.width(110.dp))
+                    Text(v, style = Type.BodySmall, color = TextInk)
                 }
             }
         }
@@ -447,12 +354,12 @@ private fun Linescore(g: Game, d: GameDetail) {
                     }
                     periods.forEach { (p, _) ->
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Text("${goals.count { it.period == p && it.teamAbbrev == abbrev }}", color = TextInk, fontFamily = Pixel, fontSize = 16.sp)
+                            Text("${goals.count { it.period == p && it.teamAbbrev == abbrev }}", style = Type.Score, color = TextInk, fontSize = 21.sp)
                         }
                     }
                     Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
                         val total = if (abbrev == g.away.abbrev) g.away.score else g.home.score
-                        Text("${total ?: 0}", color = TextInk, fontFamily = Pixel, fontSize = 18.sp)
+                        Text("${total ?: 0}", style = Type.Score, color = TextInk, fontSize = 23.sp)
                     }
                 }
             }
@@ -494,9 +401,9 @@ private fun ShotMapSection(g: Game, d: GameDetail, away: com.bit128.bitsports.nh
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                if (heat) "← ${g.away.abbrev} attacks left · ${g.home.abbrev} attacks right → · brighter = more shots · white sparks = goals"
-                else "${g.away.abbrev} shoots right → · ← ${g.home.abbrev} shoots left · white = goal",
-                color = Dim, fontSize = 11.sp,
+                if (heat) "${g.away.abbrev} attacks left · ${g.home.abbrev} attacks right · brighter = more shots · white sparks = goals"
+                else "${g.away.abbrev} shoots right · ${g.home.abbrev} shoots left · white = goal", style = Type.Caption,
+                color = Dim,
             )
         }
     }
@@ -509,22 +416,21 @@ private fun GoalRow(g: GoalEvent, onClip: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                "${g.scorer}${g.scorerTotal?.let { " ($it)" }.orEmpty()}",
-                color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                "${g.scorer}${g.scorerTotal?.let { " ($it)" }.orEmpty()}", style = Type.Title,
+                color = TextInk,
             )
             Spacer(Modifier.height(4.dp))
-            Text(AlertCopy.goalDetail(g).lines().drop(1).joinToString(" · "), color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(AlertCopy.goalDetail(g).lines().drop(1).joinToString(" · "), style = Type.BodySmall, color = Muted, lineHeight = 18.sp)
             Spacer(Modifier.height(4.dp))
             Label("${AlertPlanner.periodLabel(g.period, g.periodType).uppercase()} ${g.timeInPeriod} · ${g.awayScore}–${g.homeScore}")
         }
         g.clipUrl?.let { url ->
             Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(Card2)
-                    .clickable(onClick = onClip)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) { Label("▶ CLIP", color = TextInk) }
+            PixelButtonFrame(onClip, height = 40.dp, contentPadding = PaddingValues(horizontal = 10.dp)) { ink ->
+                PixelIcon("play", ink, 10.dp)
+                Spacer(Modifier.width(5.dp))
+                Label("CLIP", color = ink)
+            }
         }
     }
 }
@@ -537,7 +443,7 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
     Segmented(listOf(AlertCopy.nick(g.away.abbrev), AlertCopy.nick(g.home.abbrev)), side) { side = it }
     Spacer(Modifier.height(20.dp))
     if (x == null) {
-        Text("Loading lineups…", color = Muted, fontSize = 14.sp)
+        PixelLoading("Loading lineups…", inset = false)
         return
     }
     val abbrev = if (side == 0) g.away.abbrev else g.home.abbrev
@@ -550,7 +456,7 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
             CardBox { InfoLine("Nothing posted yet for this team.") }
         } else CardBox {
             t.seasonSkaters.take(14).forEachIndexed { i, s ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 PlayerRow(s, colors, false, season = true)
             }
         }
@@ -559,12 +465,12 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
             SectionHead("GOALIES", "Season")
             CardBox {
                 t.goalieSeason.forEachIndexed { i, gs ->
-                    if (i > 0) HorizontalDivider(color = Line)
+                    if (i > 0) PixelRule()
                     Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Number(gs.number, colors)
                         Spacer(Modifier.width(12.dp))
-                        Text(gs.name, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Text("${gs.record} · %.2f".format(gs.gaa), color = Muted, fontSize = 12.sp)
+                        Text(gs.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("${gs.record} · %.2f".format(gs.gaa), style = Type.Caption, color = Muted)
                     }
                 }
             }
@@ -576,7 +482,7 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
         SectionHead("FORWARDS", if (live) "Dot = on the ice now · tap a player" else "Tap a player for more")
         CardBox {
             forwards.forEachIndexed { i, s ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 PlayerRow(s, colors, s.id in onIce)
             }
         }
@@ -584,7 +490,7 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
         SectionHead("DEFENSE", "")
         CardBox {
             defense.forEachIndexed { i, s ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 PlayerRow(s, colors, s.id in onIce)
             }
         }
@@ -592,18 +498,18 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
         SectionHead("GOALIES", "")
         CardBox {
             t.goalies.forEachIndexed { i, gl ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Number(gl.number, colors)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(gl.name, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(gl.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
                         if (gl.starter) Label("STARTER", color = Color(LocalUi.current.accent))
                     }
                     if (gl.id in onIce) { OnIceDot(); Spacer(Modifier.width(8.dp)) }
                     Text(
-                        if (gl.shotsAgainst > 0) "${gl.saves}/${gl.shotsAgainst} saves · ${gl.toi}" else gl.toi.takeIf { it != "00:00" } ?: "–",
-                        color = Muted, fontSize = 12.sp,
+                        if (gl.shotsAgainst > 0) "${gl.saves}/${gl.shotsAgainst} saves · ${gl.toi}" else gl.toi.takeIf { it != "00:00" } ?: "–", style = Type.Caption,
+                        color = Muted,
                     )
                 }
             }
@@ -613,10 +519,10 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
         Spacer(Modifier.height(24.dp))
         CardBox {
             Column(Modifier.padding(16.dp)) {
-                t.coach?.let { Text("Coach · $it", color = TextInk, fontSize = 13.sp) }
+                t.coach?.let { Text("Coach · $it", style = Type.BodySmall, color = TextInk) }
                 if (t.scratches.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
-                    Text("Scratched · ${t.scratches.joinToString(", ")}", color = Muted, fontSize = 13.sp)
+                    Text("Scratched · ${t.scratches.joinToString(", ")}", style = Type.BodySmall, color = Muted)
                 }
             }
         }
@@ -626,10 +532,10 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
 @Composable
 private fun Number(n: Int?, colors: Pair<Color, Color>) {
     Box(
-        Modifier.size(width = 34.dp, height = 26.dp).clip(RoundedCornerShape(4.dp)).background(colors.first),
+        Modifier.size(width = 34.dp, height = 26.dp).pixelPanel(face = colors.first, border = colors.first.darker(0.35f), hi = colors.first.lighter(0.3f), steps = 1),
         contentAlignment = Alignment.Center,
     ) {
-        Text(n?.toString() ?: "–", color = if (colors.first.luminanceIsLight()) Color.Black else Color.White, fontFamily = Pixel, fontSize = 13.sp)
+        Text(n?.toString() ?: "–", style = Type.Score, color = if (colors.first.luminanceIsLight()) Color.Black else Color.White, fontSize = 17.sp)
     }
 }
 
@@ -648,13 +554,13 @@ private fun PlayerRow(s: Skater, colors: Pair<Color, Color>, onIce: Boolean, sea
             Number(s.number, colors)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.name, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Label(posName(s.pos).uppercase())
             }
             if (onIce) { OnIceDot(); Spacer(Modifier.width(10.dp)) }
             Text(
-                if (season) "${s.goals}G ${s.assists}A ${s.points}P" else "${s.goals}G ${s.assists}A · ${s.sog} SOG",
-                color = if (s.points > 0) TextInk else Muted, fontSize = 12.sp, fontFamily = Pixel,
+                if (season) "${s.goals}G ${s.assists}A ${s.points}P" else "${s.goals}G ${s.assists}A · ${s.sog} SOG", style = Type.Score,
+                color = if (s.points > 0) TextInk else Muted, fontSize = 16.sp,
             )
         }
         if (open) {
@@ -667,7 +573,7 @@ private fun PlayerRow(s: Skater, colors: Pair<Color, Color>, onIce: Boolean, sea
                 "+/- ${if (s.plusMinus > 0) "+" else ""}${s.plusMinus}",
                 s.toi?.let { if (season) "Avg ice time $it" else "Ice time $it" },
             )
-            Text(bits.joinToString("  ·  "), color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(bits.joinToString("  ·  "), style = Type.BodySmall, color = Muted, lineHeight = 18.sp)
         }
     }
 }
@@ -686,7 +592,7 @@ private fun posName(p: String) = when (p) {
 @Composable
 private fun PlaysTab(g: Game, d: GameDetail?) {
     if (d == null) {
-        Text("Loading plays…", color = Muted, fontSize = 14.sp)
+        PixelLoading("Loading plays…", inset = false)
         return
     }
     val feed = PlayText.feed(d)
@@ -697,7 +603,7 @@ private fun PlaysTab(g: Game, d: GameDetail?) {
     SectionHead("PLAY BY PLAY", if (g.state.isLive) "Newest first · live" else "Newest first")
     CardBox {
         feed.forEachIndexed { i, line ->
-            if (i > 0) HorizontalDivider(color = Line)
+            if (i > 0) PixelRule()
             val goal = line.play.type == "goal"
             Row(
                 Modifier.fillMaxWidth().background(if (goal) Card2 else Color.Transparent).padding(16.dp, 12.dp),
@@ -705,13 +611,12 @@ private fun PlaysTab(g: Game, d: GameDetail?) {
             ) {
                 Column(Modifier.width(52.dp)) {
                     Label(AlertPlanner.periodLabel(line.play.period, line.play.periodType).uppercase())
-                    Text(line.play.timeInPeriod, color = Dim, fontSize = 11.sp)
+                    Text(line.play.timeInPeriod, style = Type.Caption, color = Dim)
                 }
                 if (line.teamAbbrev != null) Crest(colorsOf(line.teamAbbrev), 12.dp) else Spacer(Modifier.width(12.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    line.text, color = if (goal) TextInk else if (line.play.type in MINOR) Muted else TextInk,
-                    fontSize = 13.sp, fontWeight = if (goal) FontWeight.Bold else FontWeight.Normal, lineHeight = 18.sp,
+                    line.text, style = Type.BodySmall, color = if (goal) TextInk else if (line.play.type in MINOR) Muted else TextInk, fontWeight = if (goal) FontWeight.Bold else FontWeight.Normal, lineHeight = 18.sp,
                 )
             }
         }
@@ -746,7 +651,7 @@ private fun StatsTab(vm: BitsportsViewModel, g: Game, d: GameDetail?, x: GameExt
         SectionHead("THIS SEASON", "Game stats start at puck drop")
         StatBars(g, x.seasonStats)
     } else {
-        Text(if (x == null) "Loading stats…" else "Stats start at puck drop.", color = Muted, fontSize = 14.sp)
+        if (x == null) PixelLoading("Loading stats…", inset = false) else Text("Stats start at puck drop.", style = Type.Body, color = Muted)
     }
     val periods = d?.let { finishedPeriods(it) }.orEmpty()
     if (d != null && periods.isNotEmpty()) {
@@ -771,9 +676,9 @@ private fun StatBars(g: Game, stats: List<StatPair>) {
             stats.forEachIndexed { i, s ->
                 if (i > 0) Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.away, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
-                    Text(s.label, color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    Text(s.home, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(64.dp))
+                    Text(s.away, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
+                    Text(s.label, style = Type.BodySmall, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text(s.home, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(64.dp))
                 }
                 Spacer(Modifier.height(6.dp))
                 PixelSplitBar(s.awayShare, a, home)
@@ -807,10 +712,11 @@ private fun PeriodCard(vm: BitsportsViewModel, d: GameDetail, period: Int, type:
             StatRow("Faceoffs", "${s.awayFaceoffPct}%", "${s.homeFaceoffPct}%")
             Spacer(Modifier.height(10.dp))
             when {
-                recap != null -> Text(recap!!, color = TextInk, fontSize = 14.sp, lineHeight = 20.sp)
+                recap != null -> Text(recap!!, style = Type.Body, color = TextInk, lineHeight = 20.sp)
                 else -> {
-                    note?.let { Text(it, color = Muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp)) }
-                    OutlinedButton(
+                    note?.let { Text(it, style = Type.BodySmall, color = Muted); Spacer(Modifier.height(8.dp)) }
+                    PixelButton(
+                        if (busy) "Writing recap…" else "AI recap",
                         onClick = {
                             busy = true
                             scope.launch {
@@ -822,9 +728,8 @@ private fun PeriodCard(vm: BitsportsViewModel, d: GameDetail, period: Int, type:
                             }
                         },
                         enabled = !busy,
-                        border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                    ) { Text(if (busy) "Writing recap…" else "AI recap", color = if (busy) Muted else TextInk, fontWeight = FontWeight.SemiBold) }
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -834,8 +739,8 @@ private fun PeriodCard(vm: BitsportsViewModel, d: GameDetail, period: Int, type:
 @Composable
 private fun StatRow(label: String, away: String, home: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(away, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
-        Text(label, color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-        Text(home, color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(64.dp))
+        Text(away, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
+        Text(label, style = Type.BodySmall, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        Text(home, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(64.dp))
     }
 }
