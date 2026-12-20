@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -88,10 +90,10 @@ fun ClipPlayer(reel: ClipReel, style: String, onIndex: (Int) -> Unit, onClose: (
         }
         // LED overlays on the video.
         if (started) {
-            Box(Modifier.align(Alignment.TopStart).padding(16.dp).width(150.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(4.dp)) {
+            Box(Modifier.align(Alignment.TopStart).padding(16.dp).width(150.dp).clip(PixelShape(1)).background(Scrim).padding(4.dp)) {
                 PixelGrid(remember(goal.eventId) { ClipOverlays.bug(reel.game, goal) })
             }
-            Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 96.dp).fillMaxWidth().background(Color(0xCC000000)).padding(4.dp)) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 96.dp).fillMaxWidth().background(Scrim).padding(4.dp)) {
                 PixelGrid(remember(goal.eventId, lt) { ClipOverlays.lowerThird(goal, lt) })
             }
         }
@@ -104,7 +106,7 @@ fun ClipPlayer(reel: ClipReel, style: String, onIndex: (Int) -> Unit, onClose: (
             }
         }
         error?.let {
-            Text(it, color = Muted, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center).padding(top = 160.dp))
+            Text(it, color = Muted, style = Type.Body, modifier = Modifier.align(Alignment.Center).padding(top = 160.dp))
         }
         // Controls.
         if (controls || error != null) {
@@ -112,24 +114,40 @@ fun ClipPlayer(reel: ClipReel, style: String, onIndex: (Int) -> Unit, onClose: (
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                ClipButton("‹ PREV", reel.index > 0) { onIndex(reel.index - 1) }
-                ClipButton(if (playing) "❚❚" else "▶", clip != null) {
+                ClipButton("chevron-left", "PREV", reel.index > 0) { onIndex(reel.index - 1) }
+                ClipButton(if (playing) "pause" else "play", null, clip != null) {
                     if (!playing && view?.isPlaying == false && (view?.currentPosition ?: 0) >= (view?.duration ?: 1) - 500) view?.seekTo(0)
                     playing = !playing
                 }
-                Text("GOAL ${reel.index + 1} OF ${reel.goals.size}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                ClipButton("NEXT ›", reel.index < reel.goals.lastIndex) { onIndex(reel.index + 1) }
-                ClipButton("✕", true, onClose)
+                Text("GOAL ${reel.index + 1} OF ${reel.goals.size}", color = Muted, style = Type.Label, fontWeight = FontWeight.Bold)
+                ClipButton("chevron-right", "NEXT", reel.index < reel.goals.lastIndex, iconAfter = true) { onIndex(reel.index + 1) }
+                ClipButton("close", null, true, onClick = onClose)
             }
         }
     }
 }
 
+/** A smoked-glass pixel key over the video: an icon, maybe a word, and a 1px press. */
 @Composable
-private fun ClipButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun ClipButton(icon: String, label: String?, enabled: Boolean, iconAfter: Boolean = false, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val u = pixelUnit()
+    val ink = if (enabled) TextInk else Dim
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC1C1C1C))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.heightIn(min = 44.dp).clip(PixelShape(2))
+            .pixelPanel(face = if (down && enabled) Card4 else Glass, border = Line2.copy(alpha = 0.8f), hi = if (down) null else Hi2.copy(alpha = 0.6f), steps = 2)
+            .clickable(source, indication = null, enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (enabled) TextInk else Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+    ) {
+        Row(Modifier.offset { IntOffset(0, if (down && enabled) u.toInt() else 0) }, verticalAlignment = Alignment.CenterVertically) {
+            if (!iconAfter) PixelIcon(icon, ink, 12.dp)
+            if (label != null) {
+                if (!iconAfter) Spacer(Modifier.width(6.dp))
+                Text(label, color = ink, style = Type.Label, fontWeight = FontWeight.Bold)
+                if (iconAfter) Spacer(Modifier.width(6.dp))
+            }
+            if (iconAfter) PixelIcon(icon, ink, 12.dp)
+        }
+    }
 }

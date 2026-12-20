@@ -1,15 +1,12 @@
 package com.bit128.bitsports
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +22,15 @@ import com.bit128.bitsports.alerts.AlertScheduler
 import com.bit128.bitsports.nhl.NhlTeams
 import com.bit128.bitsports.sports.League
 import com.bit128.bitsports.sports.Leagues
+import com.bit128.bitsports.ui.PixelButton
+import com.bit128.bitsports.ui.PixelButtonFrame
+import com.bit128.bitsports.ui.PixelButtonKind
 import com.bit128.bitsports.ui.PixelIcon
+import com.bit128.bitsports.ui.PixelLoading
+import com.bit128.bitsports.ui.PixelRule
+import com.bit128.bitsports.ui.PixelShape
+import com.bit128.bitsports.ui.PixelTextField
+import com.bit128.bitsports.ui.pixelPanel
 import com.bit128.bitsports.ui.sportIconName
 
 private const val OTHER = "other"
@@ -41,7 +46,7 @@ fun SettingsTab(vm: BitsportsViewModel) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(20.dp))
-        Heading("SETTINGS", size = 18.sp)
+        Heading("SETTINGS", size = 26.sp)
         Spacer(Modifier.height(24.dp))
 
         SectionHead("YOUR TEAMS", "Up to $MAX_PER_SPORT per sport")
@@ -78,11 +83,10 @@ fun SettingsTab(vm: BitsportsViewModel) {
                             Box(
                                 Modifier
                                     .size(40.dp)
-                                    .border(2.dp, if (on) TextInk else Color.Transparent, RoundedCornerShape(10.dp))
+                                    .then(if (on) Modifier.pixelPanel(face = Ground, border = TextInk, steps = 2) else Modifier)
                                     .clickable(onClickLabel = name) { vm.updateUi(ui.copy(accent = value)) }
                                     .padding(5.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(value))
+                                    .pixelPanel(face = Color(value), border = Color(value).darker(0.4f), hi = Color(value).lighter(0.4f), shade = Color(value).darker(0.2f), steps = 1)
                             )
                         }
                     }
@@ -93,7 +97,7 @@ fun SettingsTab(vm: BitsportsViewModel) {
                 Option("Text size", null) {
                     Segmented(listOf("Normal", "Large"), if (ui.largeText) 1 else 0) { vm.updateUi(ui.copy(largeText = it == 1)) }
                 }
-                Option("Headings", "Pixel type like the rest of 128bit, or plain.") {
+                Option("Headings", "Sporty pixel headlines like the scoreboard, or plain ones in the reading font.") {
                     Segmented(listOf("Pixel", "Plain"), if (ui.plainHeadings) 1 else 0) { vm.updateUi(ui.copy(plainHeadings = it == 1)) }
                 }
                 Option("Team colours", "How each team lights up on the boards, heat maps, alerts and widgets. Two teams that look alike in a game are split up for you; pick your own for any team here.") {
@@ -119,23 +123,13 @@ fun SettingsTab(vm: BitsportsViewModel) {
                     GoalStylePicker(ui.goalStyle, vm.followedAbbrevs().firstOrNull() ?: "EDM") { vm.updateUi(ui.copy(goalStyle = it)) }
                     Spacer(Modifier.height(4.dp))
                     ToggleRow("8-bit goal horn", ui.goalSound) { vm.updateUi(ui.copy(goalSound = it)) }
-                    OutlinedButton(
-                        onClick = { vm.previewGoal() },
-                        border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                    ) { Text("Preview", color = TextInk, fontWeight = FontWeight.SemiBold) }
+                    PixelButton("Preview", { vm.previewGoal() }, icon = "play", modifier = Modifier.fillMaxWidth())
                 }
                 Option("Radio", "Listen live on the game screen and the mini scoreboard plays your team's radio call right in bitsports. Oilers: 880 CHED. Other teams: paste your station's stream link here (it plays in the app) or its listen-live page (opens in the browser); otherwise a TuneIn search.") {
                     var link by remember(ui.radioUrl) { mutableStateOf(ui.radioUrl) }
-                    OutlinedTextField(
+                    PixelTextField(
                         value = link, onValueChange = { link = it; vm.updateUi(ui.copy(radioUrl = it.trim())) },
-                        placeholder = { Text("https://… (optional)", color = Dim) },
-                        singleLine = true, shape = RoundedCornerShape(11.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Card2, unfocusedContainerColor = Card2,
-                            focusedBorderColor = Line2, unfocusedBorderColor = Line,
-                            focusedTextColor = TextInk, unfocusedTextColor = TextInk,
-                        ),
+                        placeholder = "https://… (optional)",
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -164,11 +158,7 @@ fun SettingsTab(vm: BitsportsViewModel) {
         BitcalSettings()
 
         Spacer(Modifier.height(24.dp))
-        OutlinedButton(
-            onClick = { vm.updateUi(UiPrefs()) },
-            border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text("Reset look and alerts to defaults", color = TextInk, fontWeight = FontWeight.SemiBold) }
+        PixelButton("Reset look and alerts to defaults", { vm.updateUi(UiPrefs()) }, icon = "refresh", height = 48.dp, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(48.dp))
     }
 }
@@ -178,7 +168,7 @@ private fun FollowedList(vm: BitsportsViewModel) {
     CardBox {
         Column(Modifier.padding(16.dp)) {
             if (vm.teams.isEmpty()) {
-                Text("No teams yet. Pick a sport below and tap your teams.", color = Muted, fontSize = 14.sp)
+                Text("No teams yet. Pick a sport below and tap your teams.", style = Type.Body, color = Muted)
                 return@Column
             }
             vm.teams.groupBy { it.sport }.entries.forEachIndexed { i, (sport, list) ->
@@ -193,17 +183,16 @@ private fun FollowedList(vm: BitsportsViewModel) {
                         Modifier
                             .fillMaxWidth()
                             .padding(bottom = 6.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Card2)
+                            .pixelPanel(face = Card2, border = Line, hi = Hi, steps = 2)
                             .heightIn(min = 44.dp)
-                            .padding(start = 10.dp),
+                            .padding(start = 10.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Crest(t.team, 22.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(t.team, color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        Text(t.team, style = Type.Body, color = TextInk, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { vm.removeTeam(t) }) { Text("Remove", color = Muted, fontSize = 13.sp) }
+                        PixelButton("Remove", { vm.removeTeam(t) }, kind = PixelButtonKind.Quiet, icon = "close", height = 40.dp)
                     }
                 }
             }
@@ -219,7 +208,7 @@ private fun TeamPicker(vm: BitsportsViewModel) {
     val league = Leagues.byKey(leagueKey)
     CardBox {
         Column(Modifier.padding(vertical = 14.dp)) {
-            Text("Add teams", color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
+            Text("Add teams", style = Type.Title, color = TextInk, modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -229,9 +218,8 @@ private fun TeamPicker(vm: BitsportsViewModel) {
                     val on = key == leagueKey
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (on) Card3 else Card2)
-                            .border(1.dp, if (on) accent else Color.Transparent, RoundedCornerShape(8.dp))
+                            .clip(PixelShape(1))
+                            .pixelPanel(face = if (on) Card3 else Card2, border = if (on) accent else Card2, hi = if (on) Hi2 else null, steps = 1)
                             .clickable { leagueKey = key }
                             .heightIn(min = 40.dp)
                             .padding(horizontal = 12.dp),
@@ -245,7 +233,7 @@ private fun TeamPicker(vm: BitsportsViewModel) {
             }
             if (vm.addMessage.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text(vm.addMessage, color = Warn, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                Text(vm.addMessage, style = Type.BodySmall, color = Warn, modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
     }
@@ -262,12 +250,12 @@ private fun LeagueTeams(vm: BitsportsViewModel, league: League) {
         vm.espnTeams[league.key]?.map { PickTeam(it.name, espnColors(it)) }
     }
     if (options == null) {
-        Text("Loading ${league.label} teams…", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+        PixelLoading("Loading ${league.label} teams…", inset = false)
         return
     }
     val accent = Color(LocalUi.current.accent)
     Column {
-        Text("${vm.countFor(league.label)} of $MAX_PER_SPORT picked · tap to follow or unfollow", color = Muted, fontSize = 12.sp)
+        Text("${vm.countFor(league.label)} of $MAX_PER_SPORT picked · tap to follow or unfollow", style = Type.Caption, color = Muted)
         Spacer(Modifier.height(8.dp))
         options.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -276,9 +264,8 @@ private fun LeagueTeams(vm: BitsportsViewModel, league: League) {
                     Row(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) Card3 else Color.Transparent)
-                            .border(1.dp, if (on) accent else Line2, RoundedCornerShape(10.dp))
+                            .clip(PixelShape(2))
+                            .pixelPanel(face = if (on) Card3 else Card, border = if (on) accent else Line2, hi = if (on) Hi2 else null, steps = 2)
                             .clickable { vm.toggleTeam(t.name, league.label) }
                             .heightIn(min = 44.dp)
                             .padding(horizontal = 10.dp),
@@ -286,9 +273,9 @@ private fun LeagueTeams(vm: BitsportsViewModel, league: League) {
                     ) {
                         Crest(t.colors, 18.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(t.name, color = if (on) TextInk else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        Text(t.name, style = Type.BodySmall, color = if (on) TextInk else Muted, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (on) Label("✓", color = accent)
+                        if (on) PixelIcon("check", accent, 12.dp)
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -299,41 +286,32 @@ private fun LeagueTeams(vm: BitsportsViewModel, league: League) {
 
 @Composable
 private fun FreeformAdd(vm: BitsportsViewModel) {
-    val accent = Color(LocalUi.current.accent)
     var teamInput by remember { mutableStateOf("") }
     var sportInput by remember { mutableStateOf("") }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = Card2, unfocusedContainerColor = Card2,
-        focusedBorderColor = Line2, unfocusedBorderColor = Line,
-        focusedTextColor = TextInk, unfocusedTextColor = TextInk, cursorColor = accent,
-    )
     Column {
-        Text("Any team, any sport. You get its news; scores only for the leagues above.", color = Muted, fontSize = 12.sp)
+        Text("Any team, any sport. You get its news; scores only for the leagues above.", style = Type.Caption, color = Muted)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        PixelTextField(
             value = teamInput, onValueChange = { teamInput = it },
-            placeholder = { Text("Team", color = Dim) },
-            singleLine = true, shape = RoundedCornerShape(11.dp), colors = fieldColors,
+            placeholder = "Team",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            PixelTextField(
                 value = sportInput, onValueChange = { sportInput = it },
-                placeholder = { Text("Sport or league", color = Dim) },
-                singleLine = true, shape = RoundedCornerShape(11.dp), colors = fieldColors,
+                placeholder = "Sport or league",
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = {
+            PixelButtonFrame(
+                {
                     vm.addTeam(teamInput, sportInput)
                     if (vm.addMessage.isEmpty()) { teamInput = ""; sportInput = "" }
                 },
-                shape = RoundedCornerShape(11.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black),
-                modifier = Modifier.height(56.dp).weight(1f),
-            ) { Heading("ADD TEAM", color = Color.Black) }
+                kind = PixelButtonKind.Filled, height = 50.dp,
+                modifier = Modifier.weight(1f),
+            ) { ink -> Heading("ADD TEAM", color = ink) }
         }
     }
 }
@@ -352,9 +330,8 @@ private fun GoalStylePicker(selected: String, team: String, onPick: (String) -> 
                     Column(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) Card3 else Card2)
-                            .border(if (on) 2.dp else 1.dp, if (on) accent else Line, RoundedCornerShape(10.dp))
+                            .clip(PixelShape(2))
+                            .pixelPanel(face = if (on) Card3 else Card2, border = if (on) accent else Line, hi = if (on) Hi2 else Hi, steps = 2)
                             .clickable(onClickLabel = label) { onPick(key) }
                             .padding(8.dp),
                     ) {
@@ -364,7 +341,7 @@ private fun GoalStylePicker(selected: String, team: String, onPick: (String) -> 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Label(label.uppercase(), color = if (on) TextInk else Muted)
                             Spacer(Modifier.weight(1f))
-                            if (on) Label("✓", color = accent)
+                            if (on) PixelIcon("check", accent, 12.dp)
                         }
                     }
                 }
@@ -380,31 +357,31 @@ private fun TestAlertButton(vm: BitsportsViewModel) {
     val ctx = LocalContext.current
     var note by remember { mutableStateOf<String?>(null) }
     Spacer(Modifier.height(8.dp))
-    OutlinedButton(
-        onClick = {
+    PixelButton(
+        "Send a test alert",
+        {
             val sent = AlertNotifier.test(ctx, vm.ui, vm.followedAbbrevs().firstOrNull())
             note = if (sent) "Sent. If nothing showed up, check bitsports in your phone's notification settings."
             else "Notifications are off for bitsports. Tap Allow above."
         },
-        border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-        modifier = Modifier.fillMaxWidth().height(44.dp),
-    ) { Text("Send a test alert", color = TextInk, fontWeight = FontWeight.SemiBold) }
+        modifier = Modifier.fillMaxWidth(),
+    )
     note?.let {
         Spacer(Modifier.height(6.dp))
-        Text(it, color = Muted, fontSize = 12.sp)
+        Text(it, style = Type.Caption, color = Muted)
     }
 }
 
 @Composable
 private fun Option(title: String, note: String?, divider: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-        Text(title, color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, style = Type.Title, color = TextInk)
         if (note != null) {
             Spacer(Modifier.height(4.dp))
-            Text(note, color = Muted, fontSize = 13.sp)
+            Text(note, style = Type.BodySmall, color = Muted)
         }
         Spacer(Modifier.height(12.dp))
         content()
     }
-    if (divider) HorizontalDivider(color = Line)
+    if (divider) PixelRule()
 }

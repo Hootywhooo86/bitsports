@@ -8,15 +8,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +31,11 @@ import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.sports.EspnGame
 import com.bit128.bitsports.sports.EspnState
 import com.bit128.bitsports.sports.EspnTeam
+import com.bit128.bitsports.ui.IconLabel
+import com.bit128.bitsports.ui.PixelButton
+import com.bit128.bitsports.ui.PixelError
+import com.bit128.bitsports.ui.PixelLoading
+import com.bit128.bitsports.ui.PixelRule
 import com.bit128.bitsports.ui.ScoreFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -60,7 +61,7 @@ fun GameCard(g: Game, hero: Boolean, followed: Set<String>, onClick: () -> Unit)
                 } else {
                     Label(status)
                     Spacer(Modifier.weight(1f))
-                    Label(if (hasScore) "SOG ${g.away.sog ?: 0}–${g.home.sog ?: 0}" else "NHL ›")
+                    if (hasScore) Label("SOG ${g.away.sog ?: 0}–${g.home.sog ?: 0}") else IconLabel("chevron-right", "NHL", iconAfter = true)
                 }
             }
             ScoreLine(teamName(g.away.abbrev), teamColors(teamName(g.away.abbrev)), g.away.score, g.home.score, hasScore, big, g.away.abbrev in followed)
@@ -85,7 +86,7 @@ fun EspnCard(g: EspnGame, mine: (EspnTeam) -> Boolean) {
                 } else {
                     Label(espnWhen(g).uppercase())
                     Spacer(Modifier.weight(1f))
-                    Label(g.league.label.uppercase() + if (open) " ‹" else " ›")
+                    IconLabel(if (open) "chevron-left" else "chevron-right", g.league.label.uppercase(), iconAfter = true)
                 }
             }
             for ((t, other) in listOf(g.away to g.home, g.home to g.away)) {
@@ -96,22 +97,22 @@ fun EspnCard(g: EspnGame, mine: (EspnTeam) -> Boolean) {
             }
             if (open) {
                 Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = Line)
+                PixelRule()
                 Spacer(Modifier.height(10.dp))
-                g.situation?.let { Text(it, color = TextInk, fontSize = 14.sp, lineHeight = 20.sp); Spacer(Modifier.height(8.dp)) }
+                g.situation?.let { Text(it, style = Type.Body, color = TextInk, lineHeight = 20.sp); Spacer(Modifier.height(8.dp)) }
                 g.leaders.forEach { l ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                         Label(l.label.uppercase())
                         Spacer(Modifier.width(10.dp))
-                        Text("${l.who} · ${l.line}", color = TextInk, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${l.who} · ${l.line}", style = Type.BodySmall, color = TextInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 val where = listOfNotNull(g.venue, g.tv.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "TV: "))
                 if (where.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(where.joinToString(" · "), color = Muted, fontSize = 12.sp)
+                    Text(where.joinToString(" · "), style = Type.Caption, color = Muted)
                 }
-                if (g.leaders.isEmpty() && g.situation == null && where.isEmpty()) Text("No extra detail for this one yet.", color = Muted, fontSize = 13.sp)
+                if (g.leaders.isEmpty() && g.situation == null && where.isEmpty()) Text("No extra detail for this one yet.", style = Type.BodySmall, color = Muted)
             }
         }
     }
@@ -166,13 +167,13 @@ fun ScoreLine(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                name,
+                name, style = Type.Body,
                 color = if (losing) Muted else TextInk,
                 fontSize = if (big) 18.sp else 15.sp,
                 fontWeight = if (losing) FontWeight.Medium else FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (record != null && !ui.compactScores) Text(record, color = Dim, fontSize = 12.sp)
+            if (record != null && !ui.compactScores) Text(record, style = Type.Caption, color = Dim)
         }
         if (mine) {
             Label("YOURS", color = Color(ui.accent))
@@ -181,8 +182,8 @@ fun ScoreLine(
         Text(
             if (hasScore) rawScore ?: (pts ?: 0).toString() else "–",
             color = if (!hasScore || losing) Dim else TextInk,
-            fontFamily = Pixel,
-            fontSize = if (ui.compactScores) 20.sp else if (big) 36.sp else 26.sp,
+            style = Type.Score,
+            fontSize = scoreSize(if (ui.compactScores) 20f else if (big) 36f else 26f),
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = 28.dp),
         )
@@ -190,26 +191,22 @@ fun ScoreLine(
 }
 
 @Composable
-internal fun Crest(colors: Pair<Color, Color>, size: Dp) {
-    Row(Modifier.size(size).clip(RoundedCornerShape(3.dp))) {
-        Box(Modifier.weight(1f).fillMaxHeight().background(colors.first))
-        Box(Modifier.weight(1f).fillMaxHeight().background(colors.second))
-    }
-}
-
-@Composable
 fun InfoLine(text: String, color: Color = Muted) {
-    Text(text, color = color, fontSize = 14.sp, modifier = Modifier.padding(16.dp, 24.dp))
+    Text(text, style = Type.Body, color = color, modifier = Modifier.padding(16.dp, 24.dp))
 }
 
 @Composable
 fun RetryButton(onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.padding(start = 16.dp, bottom = 16.dp),
-    ) { Text("Retry", color = TextInk) }
+    PixelButton("Retry", onClick, icon = "refresh", modifier = Modifier.padding(start = 16.dp, bottom = 16.dp))
 }
+
+/** Something's on its way: the pixel puck sweeps while it loads. */
+@Composable
+fun LoadingLine(text: String) = PixelLoading(text)
+
+/** A feed that didn't answer: what happened, and Retry. */
+@Composable
+fun ErrorLine(text: String, onRetry: (() -> Unit)?) = PixelError(text, onRetry)
 
 @Composable
 fun NewsSection(vm: BitsportsViewModel) {
@@ -223,17 +220,14 @@ fun NewsSection(vm: BitsportsViewModel) {
                 NewsTab(t.team, vm.activeTab == t.key, accent) { vm.selectTab(t.key) }
             }
         }
-        HorizontalDivider(color = Line)
+        PixelRule()
         when {
             vm.teams.isEmpty() -> InfoLine("Follow a team in Settings and its real headlines land here, newest first.")
-            vm.newsLoading -> InfoLine("Loading headlines…")
-            vm.newsError != null -> {
-                InfoLine(vm.newsError!!, color = Warn)
-                RetryButton { vm.refreshNews() }
-            }
+            vm.newsLoading -> LoadingLine("Loading headlines…")
+            vm.newsError != null -> ErrorLine(vm.newsError!!) { vm.refreshNews() }
             vm.newsItems.isEmpty() -> InfoLine("No recent coverage found yet.")
             else -> vm.newsItems.take(30).forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider(color = Line)
+                if (i > 0) PixelRule()
                 NewsRow(item)
             }
         }
@@ -243,7 +237,7 @@ fun NewsSection(vm: BitsportsViewModel) {
 @Composable
 fun NewsTab(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     Column(Modifier.width(IntrinsicSize.Max).clickable(onClick = onClick).padding(top = 14.dp)) {
-        Text(label, color = if (selected) TextInk else Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, style = Type.Body, color = if (selected) TextInk else Muted, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         Box(Modifier.height(2.dp).fillMaxWidth().background(if (selected) accent else Color.Transparent))
     }
@@ -262,22 +256,22 @@ fun NewsRow(item: NewsItem) {
         Crest(item.team, 28.dp)
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(item.title, color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp)
+            Text(item.title, style = Type.Body, color = TextInk, fontWeight = FontWeight.Medium, lineHeight = 21.sp)
             Spacer(Modifier.height(5.dp))
-            Text("${item.source} · ${item.team}", color = Muted, fontSize = 13.sp)
+            Text("${item.source} · ${item.team}", style = Type.BodySmall, color = Muted)
         }
     }
 }
 
 @Composable
 fun Footer() {
-    HorizontalDivider(color = Line)
+    PixelRule()
     Spacer(Modifier.height(32.dp))
-    Text("BITSPORTS", color = TextInk, fontFamily = Pixel, fontWeight = FontWeight.Bold, fontSize = 40.sp, letterSpacing = 2.sp)
+    Text("BITSPORTS", color = TextInk, style = Type.Display, letterSpacing = 2.sp)
     Spacer(Modifier.height(16.dp))
     Text(
-        "Part of the 128bit family. Your teams stay on this device. NHL from the NHL's public feed; other leagues from ESPN's.",
-        color = Muted, fontSize = 13.sp,
+        "Part of the 128bit family. Your teams stay on this device. NHL from the NHL's public feed; other leagues from ESPN's.", style = Type.BodySmall,
+        color = Muted,
     )
     Spacer(Modifier.height(48.dp))
 }

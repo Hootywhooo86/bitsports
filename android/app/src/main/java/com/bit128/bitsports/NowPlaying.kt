@@ -1,9 +1,10 @@
 package com.bit128.bitsports
 
+import com.bit128.bitsports.ui.PixelIcon
+import com.bit128.bitsports.ui.PixelButtonFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,10 +31,10 @@ fun NowPlaying() {
         Modifier.fillMaxWidth().background(Card2).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(if (s.status == RadioService.Status.PLAYING) Live else Muted))
+        Box(Modifier.size(8.dp).background(if (s.status == RadioService.Status.PLAYING) Live else Muted))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.station ?: "Radio", color = TextInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.station ?: "Radio", style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when (s.status) {
                     RadioService.Status.CONNECTING -> "Connecting…"
@@ -41,23 +42,22 @@ fun NowPlaying() {
                     RadioService.Status.PAUSED -> "Paused"
                     RadioService.Status.FAILED -> "Couldn't reach the station"
                     RadioService.Status.IDLE -> ""
-                },
-                color = Muted, fontSize = 12.sp,
+                }, style = Type.Caption,
+                color = Muted,
             )
         }
         val playing = s.status == RadioService.Status.PLAYING || s.status == RadioService.Status.CONNECTING
-        BarButton(if (playing) "❚❚" else "▶", accent) {
+        BarButton(if (playing) "pause" else "play", accent) {
             RadioService.toggle(ctx)
         }
         Spacer(Modifier.width(6.dp))
-        BarButton("■", TextInk) { RadioService.stop(ctx) }
+        BarButton("stop", TextInk) { RadioService.stop(ctx) }
     }
 }
 
 @Composable
-private fun BarButton(label: String, color: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Card3).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+private fun BarButton(icon: String, color: Color, onClick: () -> Unit) {
+    PixelButtonFrame(onClick, Modifier.width(44.dp), height = 42.dp, contentPadding = PaddingValues(0.dp)) {
+        PixelIcon(icon, color, 14.dp)
+    }
 }

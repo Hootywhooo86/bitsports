@@ -1,12 +1,10 @@
 package com.bit128.bitsports
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +18,8 @@ import androidx.compose.ui.unit.sp
 import com.bit128.bitsports.sports.League
 import com.bit128.bitsports.sports.Leagues
 import com.bit128.bitsports.ui.PixelIcon
+import com.bit128.bitsports.ui.PixelShape
+import com.bit128.bitsports.ui.pixelPanel
 import com.bit128.bitsports.ui.sportIconName
 
 /** Every game in the sports you watch, one league at a time. */
@@ -30,7 +30,7 @@ fun SportsTab(vm: BitsportsViewModel) {
         if (watched.isEmpty()) {
             Column(Modifier.padding(16.dp)) {
                 Spacer(Modifier.height(20.dp))
-                Heading("WATCHED SPORTS", size = 18.sp)
+                Heading("WATCHED SPORTS", size = 26.sp)
                 Spacer(Modifier.height(16.dp))
                 CardBox { InfoLine("You're not watching any sports. Turn some on in Settings.") }
             }
@@ -57,12 +57,10 @@ private fun liveCount(vm: BitsportsViewModel, l: League) =
 @Composable
 private fun LeagueChip(l: League, selected: Boolean, live: Int, onClick: () -> Unit) {
     val accent = Color(LocalUi.current.accent)
-    val shape = RoundedCornerShape(10.dp)
     Row(
         Modifier
-            .clip(shape)
-            .background(if (selected) Card3 else Card)
-            .border(1.dp, if (selected) accent else Line, shape)
+            .clip(PixelShape(2))
+            .pixelPanel(face = if (selected) Card3 else Card, border = if (selected) accent else Line, hi = if (selected) Hi2 else Hi, steps = 2)
             .clickable(onClick = onClick)
             .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp),
@@ -97,10 +95,9 @@ private fun NhlScores(vm: BitsportsViewModel) {
     val games = vm.orderedGames()
     SectionHead("NHL", note.text.ifEmpty { "${games.size} games · tap one for lineups and more" }, noteColor = if (note.warn) Warn else Muted)
     when {
-        !vm.gamesLoaded -> CardBox { InfoLine("Loading scores…") }
+        !vm.gamesLoaded -> CardBox { LoadingLine("Loading scores…") }
         games.isEmpty() && vm.gamesError != null -> CardBox {
-            InfoLine("Scores show here once the NHL feed answers.", color = Warn)
-            RetryButton { vm.refreshGames() }
+            ErrorLine("Scores show here once the NHL feed answers.") { vm.refreshGames() }
         }
         games.isEmpty() -> CardBox { InfoLine("No NHL games today.") }
         else -> {
@@ -127,10 +124,9 @@ private fun EspnBoard(vm: BitsportsViewModel, league: League) {
         noteColor = if (err != null) Warn else Muted,
     )
     when {
-        games == null && err == null -> CardBox { InfoLine("Loading scores…") }
+        games == null && err == null -> CardBox { LoadingLine("Loading scores…") }
         games.isNullOrEmpty() && err != null -> CardBox {
-            InfoLine("Scores show here once the feed answers.", color = Warn)
-            RetryButton { vm.refreshEspn() }
+            ErrorLine("Scores show here once the feed answers.") { vm.refreshEspn() }
         }
         games.isNullOrEmpty() -> CardBox { InfoLine("No ${league.label} games right now.") }
         else -> {
@@ -142,5 +138,5 @@ private fun EspnBoard(vm: BitsportsViewModel, league: League) {
         }
     }
     Spacer(Modifier.height(8.dp))
-    Text("Scores from ESPN's public feed.", color = Dim, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+    Text("Scores from ESPN's public feed.", color = Dim, style = Type.Caption)
 }

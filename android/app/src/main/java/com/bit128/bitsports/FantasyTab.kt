@@ -1,16 +1,13 @@
 package com.bit128.bitsports
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +25,15 @@ import com.bit128.bitsports.nhl.Injuries
 import com.bit128.bitsports.nhl.PlayerRef
 import com.bit128.bitsports.ui.LedGrid
 import com.bit128.bitsports.ui.PixelArt
+import com.bit128.bitsports.ui.PixelButton
+import com.bit128.bitsports.ui.PixelButtonKind
+import com.bit128.bitsports.ui.PixelDialog
 import com.bit128.bitsports.ui.PixelGrid
+import com.bit128.bitsports.ui.PixelIcon
+import com.bit128.bitsports.ui.PixelRule
+import com.bit128.bitsports.ui.PixelShape
+import com.bit128.bitsports.ui.PixelTextField
+import com.bit128.bitsports.ui.pixelPanel
 import com.bit128.bitsports.ui.TeamInk
 import com.bit128.bitsports.ui.goalFrame
 import com.bit128.bitsports.ui.ScoreFormat
@@ -47,12 +52,12 @@ fun FantasyTab(vm: BitsportsViewModel) {
     val list = lists.firstOrNull { it.id == selected } ?: lists.firstOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(20.dp))
-        Heading("FANTASY", size = 18.sp)
+        Heading("FANTASY", size = 26.sp)
         Spacer(Modifier.height(16.dp))
         if (lists.isEmpty()) {
             CardBox {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Make a list of players from any team: your pool, the family pool, a waiver watch.", color = Muted, fontSize = 14.sp)
+                    Text("Make a list of players from any team: your pool, the family pool, a waiver watch.", style = Type.Body, color = Muted)
                     Spacer(Modifier.height(12.dp))
                     NewList(vm) { selected = it }
                 }
@@ -64,7 +69,7 @@ fun FantasyTab(vm: BitsportsViewModel) {
             lists.forEach { l -> Chip(l.name, l.id == list?.id) { selected = l.id } }
             var adding by remember { mutableStateOf(false) }
             Chip("+ NEW", false) { adding = !adding }
-            if (adding) Dialog("New list", onDismiss = { adding = false }) { NewList(vm) { selected = it; adding = false } }
+            if (adding) PixelDialog("New list", onDismiss = { adding = false }) { NewList(vm) { selected = it; adding = false } }
         }
         Spacer(Modifier.height(14.dp))
         if (list != null) ListView(vm, list)
@@ -78,7 +83,6 @@ fun FantasyTab(vm: BitsportsViewModel) {
 @Composable
 private fun ListView(vm: BitsportsViewModel, list: FantasyList) {
     val night = remember(list, vm.games, vm.fantasyLines, vm.fantasyScoring) { FantasyNight.night(list, vm.games, vm.fantasyLines, vm.fantasyScoring) }
-    val accent = Color(LocalUi.current.accent)
     // Tonight.
     CardBox {
         Column(Modifier.padding(16.dp)) {
@@ -88,7 +92,7 @@ private fun ListView(vm: BitsportsViewModel, list: FantasyList) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(if (live) "TONIGHT · LIVE" else "TONIGHT", color = if (live) Live else TextInk)
                 Spacer(Modifier.weight(1f))
-                Text(Scoring.fmt(night.total), color = TextInk, fontFamily = Pixel, fontSize = 26.sp)
+                Text(Scoring.fmt(night.total), style = Type.Score, color = TextInk, fontSize = 34.sp)
                 Spacer(Modifier.width(4.dp))
                 Label("PTS")
             }
@@ -98,15 +102,15 @@ private fun ListView(vm: BitsportsViewModel, list: FantasyList) {
                     "${playing.size} of ${night.rows.size} playing",
                     first?.let { "first puck drop ${ScoreFormat.status(it.game!!)}" },
                     night.mvp?.let { "MVP so far: ${it.player.lastName}" },
-                ).joinToString(" · "),
-                color = Muted, fontSize = 13.sp,
+                ).joinToString(" · "), style = Type.BodySmall,
+                color = Muted,
             )
         }
     }
     Spacer(Modifier.height(10.dp))
     if (night.rows.isNotEmpty()) CardBox {
         night.rows.forEachIndexed { i, r ->
-            if (i > 0) HorizontalDivider(color = Line)
+            if (i > 0) PixelRule()
             PlayerRow(vm, list, r)
         }
     }
@@ -115,20 +119,20 @@ private fun ListView(vm: BitsportsViewModel, list: FantasyList) {
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (night.rows.any { it.line != null }) {
-            OutlinedButton(onClick = { vm.showFantasyReport() }, border = BorderStroke(1.dp, accent), shape = RoundedCornerShape(11.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("▶ Report", color = TextInk, fontWeight = FontWeight.SemiBold) }
+            PixelButton("Report", { vm.showFantasyReport() }, icon = "play", selected = true, modifier = Modifier.weight(1f))
         }
         var renaming by remember(list.id) { mutableStateOf(false) }
-        OutlinedButton(onClick = { renaming = true }, border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-            modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("Rename", color = TextInk) }
+        PixelButton("Rename", { renaming = true }, modifier = Modifier.weight(1f))
         var confirm by remember(list.id) { mutableStateOf(false) }
-        OutlinedButton(onClick = { if (confirm) vm.deleteList(list.id) else confirm = true }, border = BorderStroke(1.dp, Line2), shape = RoundedCornerShape(11.dp),
-            modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text(if (confirm) "Sure?" else "Delete", color = if (confirm) Live else TextInk) }
-        if (renaming) Dialog("Rename list", onDismiss = { renaming = false }) {
+        PixelButton(
+            if (confirm) "Sure?" else "Delete", { if (confirm) vm.deleteList(list.id) else confirm = true },
+            textColor = if (confirm) Live else null, modifier = Modifier.weight(1f),
+        )
+        if (renaming) PixelDialog("Rename list", onDismiss = { renaming = false }) {
             var name by remember { mutableStateOf(list.name) }
             Field(name, { name = it }, "List name")
             Spacer(Modifier.height(10.dp))
-            Button(onClick = { vm.renameList(list.id, name); renaming = false }, shape = RoundedCornerShape(11.dp)) { Text("Save") }
+            PixelButton("Save", { vm.renameList(list.id, name); renaming = false }, kind = PixelButtonKind.Filled)
         }
     }
 }
@@ -146,14 +150,14 @@ private fun PlayerRow(vm: BitsportsViewModel, list: FantasyList, r: FantasyNight
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.name, color = TextInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(p.name, style = Type.Title, color = TextInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
                     // A point streak burns, taller every game.
-                    if (streak >= 3) { Spacer(Modifier.width(6.dp)); StreakFlame(streak); Text("$streak", color = Color(0xFFFFB020), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    if (streak >= 3) { Spacer(Modifier.width(6.dp)); StreakFlame(streak); Text("$streak", color = Flame, style = Type.Label, fontWeight = FontWeight.Bold) }
                     if (injury != null) {
                         Spacer(Modifier.width(6.dp))
-                        Text("OUT", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Live).padding(horizontal = 5.dp, vertical = 1.dp))
+                        Text("OUT", color = Color.Black, style = Type.Label, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(PixelShape(1)).background(Live).padding(horizontal = 5.dp, vertical = 1.dp))
                     }
                 }
                 Text(
@@ -161,24 +165,24 @@ private fun PlayerRow(vm: BitsportsViewModel, list: FantasyList, r: FantasyNight
                         g == null -> "no game tonight"
                         r.line != null -> FantasyNight.statText(r.line, p.isGoalie).ifEmpty { if (g.state.isLive) "on now" else null }
                         else -> (if (g.home.abbrev == p.team) "vs ${g.away.abbrev} " else "@ ${g.home.abbrev} ") + ScoreFormat.status(g)
-                    }).joinToString(" · "),
-                    color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    }).joinToString(" · "), style = Type.Caption,
+                    color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(if (r.line != null) Scoring.fmt(r.points) else "–", color = if (r.points > 0) TextInk else Dim, fontFamily = Pixel, fontSize = 18.sp)
+            Text(if (r.line != null) Scoring.fmt(r.points) else "–", style = Type.Score, color = if (r.points > 0) TextInk else Dim, fontSize = 23.sp)
         }
         if (open) {
             Spacer(Modifier.height(8.dp))
-            injury?.let { Text("${it.status}${it.comment?.let { c -> " · $c" } ?: ""}", color = Warn, fontSize = 12.sp) }
+            injury?.let { Text("${it.status}${it.comment?.let { c -> " · $c" } ?: ""}", style = Type.Caption, color = Warn) }
             // Line-mates: who he's been on the ice with most tonight.
             var mates by remember(p.id) { mutableStateOf<List<Pair<String, Int>>?>(null) }
             LaunchedEffect(p.id, g?.id) { mates = vm.linemates(p) }
             mates?.takeIf { it.isNotEmpty() }?.let { m ->
-                Text("Skating with: " + m.joinToString(", ") { (n, s) -> "$n (${s / 60}:${"%02d".format(s % 60)})" }, color = Muted, fontSize = 12.sp)
-            } ?: if (g != null && (g.state.isLive || g.state.isOver)) Text("Line-mates show once the shift chart is in.", color = Dim, fontSize = 12.sp) else Unit
-            if (streak > 0) Text("Point streak: $streak game${if (streak == 1) "" else "s"}", color = Muted, fontSize = 12.sp)
+                Text("Skating with: " + m.joinToString(", ") { (n, s) -> "$n (${s / 60}:${"%02d".format(s % 60)})" }, style = Type.Caption, color = Muted)
+            } ?: if (g != null && (g.state.isLive || g.state.isOver)) Text("Line-mates show once the shift chart is in.", style = Type.Caption, color = Dim) else Unit
+            if (streak > 0) Text("Point streak: $streak game${if (streak == 1) "" else "s"}", style = Type.Caption, color = Muted)
             Spacer(Modifier.height(6.dp))
-            Text("Remove from ${list.name}", color = Live, fontSize = 13.sp, modifier = Modifier.clickable { vm.removePlayer(list.id, p.id) }.padding(vertical = 4.dp))
+            Text("Remove from ${list.name}", style = Type.BodySmall, color = Live, modifier = Modifier.clickable { vm.removePlayer(list.id, p.id) }.padding(vertical = 4.dp))
         }
     }
 }
@@ -205,10 +209,14 @@ private fun AddPlayer(vm: BitsportsViewModel, list: FantasyList) {
         ) {
             Box(Modifier.size(width = 4.dp, height = 22.dp).background(Color(TeamInk.of(p.team))))
             Spacer(Modifier.width(10.dp))
-            Text(p.name, color = TextInk, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text("${p.team} · ${p.pos}", color = Muted, fontSize = 12.sp)
+            Text(p.name, style = Type.Body, color = TextInk, modifier = Modifier.weight(1f))
+            Text("${p.team} · ${p.pos}", style = Type.Caption, color = Muted)
             Spacer(Modifier.width(10.dp))
-            Text(if (on) "✓" else "+ ADD", color = if (on) Dim else TextInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (on) PixelIcon("check", Dim, 12.dp) else Row(verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon("plus", TextInk, 10.dp)
+                Spacer(Modifier.width(4.dp))
+                Label("ADD", color = TextInk)
+            }
         }
     }
 }
@@ -218,10 +226,7 @@ private fun NewList(vm: BitsportsViewModel, onMade: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     Field(name, { name = it }, "List name, like My pool")
     Spacer(Modifier.height(10.dp))
-    Button(onClick = { onMade(vm.createList(name.ifBlank { "My pool" }).id) }, shape = RoundedCornerShape(11.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(LocalUi.current.accent), contentColor = Color.Black)) {
-        Text("Make the list", fontWeight = FontWeight.SemiBold)
-    }
+    PixelButton("Make the list", { onMade(vm.createList(name.ifBlank { "My pool" }).id) }, kind = PixelButtonKind.Filled)
 }
 
 /** The two ready-made scorings, or your own weights for every stat. */
@@ -247,20 +252,20 @@ private fun ScoringEditor(vm: BitsportsViewModel) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (label, v, set) ->
                         Row(Modifier.weight(1f).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(label, style = Type.BodySmall, color = Muted, modifier = Modifier.weight(1f))
                             var text by remember(s.name, label) { mutableStateOf(Scoring.fmt(v)) }
-                            OutlinedTextField(
-                                value = text, singleLine = true, enabled = s.name == "Custom",
+                            PixelTextField(
+                                value = text, enabled = s.name == "Custom", placeholder = "",
                                 onValueChange = { t -> text = t; t.toDoubleOrNull()?.let { vm.setScoring(set(it).copy(name = "Custom")) } },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp, color = TextInk),
+                                textStyle = Type.Score.copy(fontSize = scoreSize(14f)), compact = true,
                                 modifier = Modifier.width(72.dp),
                             )
                         }
                     }
                 }
             }
-            Text("Pick Custom to change any number.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("Pick Custom to change any number.", style = Type.Caption, color = Dim, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -268,32 +273,16 @@ private fun ScoringEditor(vm: BitsportsViewModel) {
 @Composable
 private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
-        label, color = if (on) TextInk else Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Card3 else Card2)
-            .border(1.dp, if (on) TextInk else Line, RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+        label, color = if (on) TextInk else Muted, style = Type.BodySmall, fontWeight = FontWeight.Bold,
+        modifier = Modifier.clip(PixelShape(1)).pixelPanel(face = if (on) Card3 else Card2, border = if (on) TextInk else Line, hi = if (on) Hi2 else null, steps = 1)
+            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
 }
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, hint: String) {
-    OutlinedTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        placeholder = { Text(hint, color = Dim) }, shape = RoundedCornerShape(11.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Card2, unfocusedContainerColor = Card2, focusedBorderColor = Line2, unfocusedBorderColor = Line,
-            focusedTextColor = TextInk, unfocusedTextColor = TextInk,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    PixelTextField(value = value, onValueChange = onChange, placeholder = hint, modifier = Modifier.fillMaxWidth())
 }
 
-@Composable
-private fun Dialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Card,
-        title = { Text(title, color = TextInk) },
-        text = { Column(content = content) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Muted) } },
-    )
-}
+
