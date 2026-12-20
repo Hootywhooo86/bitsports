@@ -1,4 +1,26 @@
-## bitsports 0.16.0 — smooth pixel art everywhere
+## bitsports 0.17.0 — the pixel arena: new look, game feel, Live Updates
+
+**A pixel UI, top to bottom**
+- **New pixel fonts:** Pixelify Sans for text and Jersey 10 for scores and headlines, used across the whole app.
+- **Pixel controls everywhere:** buttons with a 1px highlight and drop shadow that press down a pixel, pixel toggles, text boxes, dialogs and sheets. Stepped pixel corners, dashed pixel rules, and pixel icons for play, pause, stop, close, radio and refresh.
+- **Loading and error screens:** a puck sweeping the ice while things load, and a Retry button when something fails.
+- **One media bar on the game screen:** Watch · Listen · Clips.
+
+**Game feel**
+- **Haptics:** a horn-rhythm buzz when your team scores, and light ticks on taps.
+- **8-bit sounds:** a whistle at intermission, a buzzer at the final, and a stick crack on pull-to-refresh. Tap "tinks" are optional. Toggles are in Settings.
+- **Transitions:** tabs slide, the nav cursor steps between tabs, and games open and close behind an LED curtain. Swiping back follows your thumb on Android 14+.
+- **Arena life:** a crowd under the jumbotron that does the wave, a Zamboni on days without a game, and house lights that dim before puck drop and warm up after the final.
+
+**New features**
+- **Live Updates:** your team's live score, period and clock in the status bar and on the lock screen. The progress bar shows the three periods and every goal. On older Android it's an ongoing notification. You can switch it per game, and the default is in Settings.
+- **More alert choices:** penalties and lead changes, plus a **spoiler delay** (up to 90 s) so alerts don't beat the play on a delayed stream.
+- **Momentum chart** on the Stats tab: who's pressing, minute by minute, from shots weighted by expected goals.
+- **Radio:** 880 CHED gets proper lock-screen, Bluetooth, car (Android Auto) and watch controls, and reconnects by itself.
+- **NHL EDGE stats** in the Lineups tab: top skating speed, speed bursts, hardest shot and zone time.
+- **Wear OS tile:** a watch tile with your team's score and clock. It's a separate watch app, not in this phone APK.
+
+## From 0.16.0 — smooth pixel art everywhere
 
 - **A new pixel font on every LED board.** Scores, clocks, team names and labels are drawn in Jersey 10, a sporty pixel font, at four times the old detail: smooth, crisp letters instead of chunky 5x7 blocks. The widgets, the app's jumbotron and boards, the overlay and the notification frames all use it.
 - **Smooth pixels on every widget.** The team, scores, fantasy and rink widgets all draw edge-to-edge smooth pixels now, with a fine dither so colour gradients don't band. LED dots are still a choice on the rink widget.
