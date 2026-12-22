@@ -50,8 +50,48 @@ class MainActivity : ComponentActivity() {
                 Surface(color = Ground) {
                     BitsportsScreen(vm)
                 }
+                // Opened from 128bitPlay (bitsports://game?away=…&home=…): show a followed team's news.
+                LaunchedEffect(intent?.data) { openGameLink(vm, intent?.data) }
             }
         }
+    }
+}
+
+/** bitsports://game?league=NHL&away=Blues&home=Panthers, from 128bitPlay's scorebug. */
+private fun openGameLink(vm: BitsportsViewModel, uri: Uri?) {
+    if (uri?.scheme != "bitsports" || uri.host != "game") return
+    val names = listOfNotNull(uri.getQueryParameter("away"), uri.getQueryParameter("home")).map { slugify(it) }
+    val team = vm.teams.firstOrNull { t -> names.any { n -> n.isNotEmpty() && slugify(t.team).contains(n) } }
+    if (team != null) vm.selectTab(team.key)
+}
+
+/** 128bitPlay, same family: bit128://open?kind=sport opens its Sports tab searched for the team. */
+private fun watchInPlay(ctx: android.content.Context, query: String) {
+    val uri = Uri.parse("bit128://open?kind=sport&q=" + Uri.encode(query))
+    try {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(ctx, "Install 128bitPlay to watch games", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** A newer APK on GitHub: tap to download it (Android then offers to install it over this one). */
+@Composable
+fun UpdateBanner() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var update by remember { mutableStateOf<AppUpdate?>(null) }
+    LaunchedEffect(Unit) { update = Updates.check() }
+    val u = update ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Accent)
+            .clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.apkUrl ?: u.pageUrl))) }
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Update ready (build ${u.build})", color = Ground, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("DOWNLOAD ▸", color = Ground, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -60,6 +100,7 @@ fun BitsportsScreen(vm: BitsportsViewModel) {
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
         TopBar()
+        UpdateBanner()
         Column(
             Modifier
                 .weight(1f)
@@ -189,6 +230,7 @@ private val SAMPLE_GAMES = listOf(
 
 @Composable
 fun TodaySection(vm: BitsportsViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Text("Today", color = TextInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Text(
         "Sample matchups — bitsports doesn't have a live score provider wired in yet. News below is real.",
@@ -223,6 +265,19 @@ fun TodaySection(vm: BitsportsViewModel) {
             }
             Spacer(Modifier.width(12.dp))
             Text(g.status, color = if (g.status.startsWith("LIVE")) Negative else Muted, fontSize = 11.sp)
+            if (g.status != "FINAL") {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "▶ WATCH",
+                    color = Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .border(1.dp, Accent, RoundedCornerShape(8.dp))
+                        .clickable { watchInPlay(ctx, "${g.away} ${g.home}") }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
     }

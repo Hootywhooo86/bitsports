@@ -3,6 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// CI passes the GitHub run number, so every build is newer than the last (the in-app
+// update check compares it with the newest release's "buildN" tag).
+val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
+// Optional private signing key. Without one, release builds use the debug key; CI uses
+// React Native's public debug key (the same one 128bitPlay's APKs use), so every build
+// installs over the last one.
+val keystorePath: String? = System.getenv("BITSPORTS_KEYSTORE")
+
 android {
     namespace = "com.bit128.bitsports"
     compileSdk = 34
@@ -11,13 +19,27 @@ android {
         applicationId = "com.bit128.bitsports"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        versionCode = buildNumber
         versionName = "0.1.0"
+        // Where "Check for updates" looks for new APKs.
+        buildConfigField("String", "RELEASES_REPO", "\"${System.getenv("RELEASES_REPO") ?: "Hootywhooo86/bitsports"}\"")
+    }
+
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("BITSPORTS_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("BITSPORTS_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("BITSPORTS_KEY_PASSWORD") ?: "android"
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -31,6 +53,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"

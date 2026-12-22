@@ -152,6 +152,27 @@ game-day quests and XP. It also reads the feed — 128bitfantasy rosters
 star your players on its score lines, and its live-score widget is a
 first-class citizen on bitlauncher's home screen. Don't silo the data.
 
+### 128bitPlay link-up (live today)
+
+- **▶ WATCH** on live/upcoming games (web and Android) and **▶** on each followed
+  team open 128bitPlay's Sports tab via `bit128://open?kind=sport&q=<teams>`. Play
+  shows live sports in sections by league with today's games and scores (ESPN
+  scoreboard, the provider recommended above) and its addons' streams under each game.
+- While a game plays in 128bitPlay, a **bitsports scorebug** sits over the video;
+  holding it opens `bitsports://game?league=…&away=…&home=…` here, which jumps to
+  a followed team's news.
+
+## Android builds and updates
+
+Every push touching `android/` runs `.github/workflows/android.yml`: it builds the
+APK and publishes a GitHub Release tagged `v0.1.0-buildN` with the APK attached.
+The app checks those releases on launch and shows an **Update ready** bar when a
+newer build is out; tapping it downloads the APK, which installs over the old one
+(teams kept). Builds are signed with React Native's public debug key, the same one
+128bitPlay uses; set `BITSPORTS_KEYSTORE` (+ `BITSPORTS_KEYSTORE_PASSWORD`,
+`BITSPORTS_KEY_ALIAS`, `BITSPORTS_KEY_PASSWORD`) to sign with a private key before
+any Play Store release.
+
 ## Monetization (family default)
 
 128bit Pro bundle covers bitsports. Core scores, standings and alerts
