@@ -13,7 +13,7 @@ android {
         targetSdk = 34
         // CI passes 100 + run number so every build installs over the last one.
         versionCode = (System.getenv("BITSPORTS_VERSION_CODE") ?: "3").toInt()
-        versionName = "0.17.0"
+        versionName = "0.18.0"
     }
 
     // Release builds are signed with the 128bit family key (the Bitcall release key), so the
@@ -50,6 +50,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"

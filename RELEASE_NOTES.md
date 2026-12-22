@@ -1,3 +1,9 @@
+## bitsports 0.18.0 — watch it in 128bitPlay
+
+- **128bitPlay in the Watch sheet:** a free option that opens 128bitPlay's Sports tab on this game, with the streams your Play addons have for it. Play shows live sports in sections by league with today's scores, and puts a bitsports scorebug over the video. The floating scoreboard starts too if you have it on.
+- **Back from Play:** hold the scorebug in 128bitPlay to jump straight to the game here (`bitsports://game`).
+- **Updates in the app:** when a newer bitsports is published, a bar at the top says so; tap it to download, and Android installs it over this one with your teams and settings kept.
+
 ## bitsports 0.17.0 — the pixel arena: new look, game feel, Live Updates
 
 **A pixel UI, top to bottom**

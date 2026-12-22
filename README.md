@@ -184,3 +184,16 @@ are free forever. Cosmetic IAPs (team pixel themes, mascot packs) and
 Pro-tier depth (play-by-play, advanced stats) later, like the rest of
 the family. No betting affiliate links unless Daniel explicitly
 decides otherwise.
+
+## 128bitPlay link-up
+
+- **Watch sheet → 128bitPlay** (Android) and **▶ WATCH IN 128BITPLAY** (web) open
+  Play's Sports tab via `bit128://open?kind=sport&q=<teams>`. Play lists live sports in
+  sections by league with today's scores (ESPN scoreboard) and its addons' streams under
+  each game, and puts a bitsports scorebug over the video.
+- Holding that scorebug opens `bitsports://game?league=…&away=…&home=…` here, which
+  opens the game screen for today's matching game.
+- **Updates:** the app checks this repo's latest GitHub release on launch and shows a
+  bar when a newer version is out; tap it to download the family-signed APK, which
+  installs over the old one. New releases come from bumping `versionName` and pushing
+  (`.github/workflows/android-apk.yml`).

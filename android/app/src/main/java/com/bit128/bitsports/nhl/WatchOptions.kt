@@ -1,5 +1,7 @@
 package com.bit128.bitsports.nhl
 
+import com.bit128.bitsports.teamName
+
 /** One TV or streaming broadcast of a game, as the NHL lists it. market: N national, H home, A away. */
 data class Broadcast(val network: String, val country: String, val market: String)
 
@@ -8,6 +10,9 @@ data class Broadcast(val network: String, val country: String, val market: Strin
  * into the official service that streams each channel, plus the free radio call, the in-app goal
  * clips and NHL.com's GameCenter.
  */
+/** 128bitPlay's link for live sports: bit128://open?kind=sport&q=<teams>. */
+fun playLink(query: String): String = "bit128://open?kind=sport&q=" + android.net.Uri.encode(query)
+
 object WatchOptions {
     enum class Kind { STREAM, TV, RADIO, CLIPS, WEB }
 
@@ -62,6 +67,12 @@ object WatchOptions {
         val extras = buildList {
             if (radio != null && radio.stream != null && !game.state.isOver) add(Option("${radio.name} radio", "The live call, in bitsports", radio.stream, true, Kind.RADIO))
             if (hasClips) add(Option("Goal clips", "Every goal so far, with the bitsports overlays", null, true, Kind.CLIPS))
+            // 128bitPlay (same family): its Sports tab, searched for this game, lists the streams
+            // your Play addons have for it, and puts a bitsports scorebug over the video.
+            if (!game.state.isOver) add(Option(
+                "128bitPlay", "Streams from your Play addons, with the bitsports scorebug",
+                playLink("${teamName(game.away.abbrev)} ${teamName(game.home.abbrev)}"), true, Kind.STREAM,
+            ))
             add(Option("NHL GameCenter", "Highlights and condensed game, free on NHL.com", "https://www.nhl.com/gamecenter/${game.id}", true, Kind.WEB))
         }
         // Free first; then your country's services; then the rest.

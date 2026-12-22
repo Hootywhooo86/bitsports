@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
     private var pendingGame by mutableStateOf<Long?>(null)
     private var pendingClip by mutableStateOf<Int?>(null)
     private var pendingFantasy by mutableStateOf(false)
+    /** From 128bitPlay's scorebug (bitsports://game?away=…&home=…): the teams to find in today's games. */
+    private var pendingTeams by mutableStateOf<List<String>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,6 +88,7 @@ class MainActivity : ComponentActivity() {
         pendingGame = gameFrom(intent)
         pendingClip = clipFrom(intent)
         pendingFantasy = intent?.getBooleanExtra(AlertNotifier.EXTRA_FANTASY, false) == true
+        pendingTeams = teamsFrom(intent)
         val store = TeamsStore(applicationContext)
         val prefsStore = PrefsStore(applicationContext)
         setContent {
@@ -105,6 +108,16 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(pendingGame) {
                 pendingClip?.let { vm.pendingClip = it; pendingClip = null }
                 pendingGame?.let { vm.openGame(it); pendingGame = null }
+            }
+            // Opened from 128bitPlay: once today's games are in, open the one with those teams.
+            LaunchedEffect(pendingTeams, vm.gamesLoaded) {
+                val names = pendingTeams ?: return@LaunchedEffect
+                if (!vm.gamesLoaded) return@LaunchedEffect
+                fun has(abbrev: String) = names.any { n -> teamName(abbrev).contains(n, ignoreCase = true) || abbrev.equals(n, ignoreCase = true) }
+                val g = vm.games.firstOrNull { has(it.away.abbrev) && has(it.home.abbrev) }
+                    ?: vm.games.filter { has(it.away.abbrev) || has(it.home.abbrev) }.singleOrNull()
+                g?.let { vm.openGame(it.id) }
+                pendingTeams = null
             }
             // Feeds poll only while bitsports is on screen, and refresh the moment it comes back.
             val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -126,6 +139,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalUi provides ui, LocalDensity provides scaled) {
                     Surface(color = Ground, modifier = Modifier.fillMaxSize()) {
                         Screens(vm)
+                        Box(Modifier.fillMaxSize().statusBarsPadding()) { UpdateBanner(Modifier.align(Alignment.TopCenter)) }
                         PeriodWhistle(vm)
                         vm.finalMoment?.let { f -> FinalMoment(f, onDone = { vm.finalMoment = null }) }
                         vm.fantasyReport?.let { r -> com.bit128.bitsports.ui.FantasyReportMoment(r, onDone = { vm.fantasyReport = null }) }
@@ -147,6 +161,14 @@ class MainActivity : ComponentActivity() {
         gameFrom(intent)?.let { pendingGame = it }
         clipFrom(intent)?.let { pendingClip = it }
         if (intent.getBooleanExtra(AlertNotifier.EXTRA_FANTASY, false)) pendingFantasy = true
+        teamsFrom(intent)?.let { pendingTeams = it }
+    }
+
+    private fun teamsFrom(intent: Intent?): List<String>? {
+        val uri = intent?.data ?: return null
+        if (uri.scheme != "bitsports" || uri.host != "game") return null
+        return listOfNotNull(uri.getQueryParameter("away"), uri.getQueryParameter("home"))
+            .map { it.trim() }.filter { it.length >= 2 }.ifEmpty { null }
     }
 
     private fun clipFrom(intent: Intent?): Int? = intent?.getIntExtra(AlertNotifier.EXTRA_CLIP, -1)?.takeIf { it > 0 }

@@ -181,7 +181,12 @@ private fun WatchSheet(
                                 WatchOptions.Kind.CLIPS -> goals.firstOrNull { it.clipUrl != null }?.let { vm.playClips(g, goals, it) }
                                 else -> {
                                     if (float && !g.state.isOver) OverlayService.start(ctx, g.id)
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    try {
+                                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    } catch (e: android.content.ActivityNotFoundException) {
+                                        // A bit128:// link with 128bitPlay not installed.
+                                        android.widget.Toast.makeText(ctx, "Install ${o.name} to watch this way", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             }
                         }
