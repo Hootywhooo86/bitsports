@@ -24,6 +24,7 @@ import com.bit128.bitsports.ai.AiResult
 import com.bit128.bitsports.ai.FamilyAi
 import com.bit128.bitsports.alerts.AlertCopy
 import com.bit128.bitsports.alerts.AlertPlanner
+import com.bit128.bitsports.log.LogEntries
 import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.nhl.GameAnalysis
 import com.bit128.bitsports.nhl.GameDetail
@@ -80,6 +81,8 @@ fun GameScreen(vm: BitsportsViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             MediaBar(vm, game, d, x)
             LiveUpdateToggle(game, vm.followedAbbrevs())
+            Spacer(Modifier.height(12.dp))
+            LogButtons(vm, LogEntries.of(game, venue = x?.venue), live = game.state.isLive)
             if (vm.ui.showOdds) vm.odds?.let { OddsCard(game, it, vm.oddsHistory, vm.now) }
             Spacer(Modifier.height(16.dp))
             Segmented(GameTab.entries.map { it.label }, tab.ordinal) { tab = GameTab.entries[it] }

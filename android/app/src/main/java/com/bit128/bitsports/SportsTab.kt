@@ -130,9 +130,9 @@ private fun EspnBoard(vm: BitsportsViewModel, league: League) {
         }
         games.isNullOrEmpty() -> CardBox { InfoLine("No ${league.label} games right now.") }
         else -> {
-            val ordered = games.sortedWith(compareBy({ if (it.isLive) 0 else if (it.isOver) 2 else 1 }, { it.start }))
+            val ordered = games.sortedWith(compareBy({ it.order }, { it.start }))
             ordered.forEach { g ->
-                EspnCard(g) { t -> vm.teams.any { Leagues.match(it.sport) == league && t.matches(it.team) } }
+                EspnCard(vm, g) { t -> vm.teams.any { Leagues.match(it.sport) == league && t.matches(it.team) } }
                 Spacer(Modifier.height(10.dp))
             }
         }

@@ -12,6 +12,8 @@ data class ScheduleGame(
     val tv: List<String>,
     /** "REG", "OT" or "SO" once it's over. */
     val lastPeriodType: String?,
+    /** Outdoor and overseas games: the home side's own rink wasn't the one. */
+    val neutral: Boolean = false,
 )
 
 object NhlSeasonParser {
@@ -27,6 +29,7 @@ object NhlSeasonParser {
                 tv = o.optJSONArray("tvBroadcasts")?.let { t -> (0 until t.length()).mapNotNull { t.optJSONObject(it)?.optString("network")?.ifBlank { null } } }
                     .orEmpty().distinct(),
                 lastPeriodType = o.optJSONObject("gameOutcome")?.optString("lastPeriodType")?.ifBlank { null },
+                neutral = o.optBoolean("neutralSite"),
             )
         }
     }

@@ -49,7 +49,7 @@ private fun team(g: LedGrid, players: List<RinkPlayer>, leftSide: Boolean) {
 private fun jersey(g: LedGrid, p: RinkPlayer, at: Pair<Int, Int>) {
     val (cx, cy) = at
     val (c1, c2) = p.colors
-    val body = if (c1.luminance() < 0.03f) Color(0xFF2A2A2A) else c1
+    val body = clothColor(c1)
     g.fill(cx - 4, cy - 3, 9, 7, body.toArgb())
     g.fill(cx - 4, cy - 3, 9, 1, c2.toArgb())
     val ink = (if (body.luminance() > 0.45f) Color.Black else Color.White).toArgb()

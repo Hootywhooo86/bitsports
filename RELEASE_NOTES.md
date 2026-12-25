@@ -1,3 +1,12 @@
+## bitsports 0.19.0 — the Game Log
+
+- **New Log tab:** keep every game you went to or watched, like a box of ticket stubs. It adds up your team's record, goals, overtimes, biggest win and streak, and stamps a jersey for every NHL rink you've been to.
+- **Add old games:** pick an NHL team and season and tick the ones you saw, going back decades. For other leagues, step through the days.
+- **One tap from any game:** "I was there" or "I watched it". Tap before or during a game and the final score fills in later. Each ticket can hold a note and who you were pulling for. Share your record as text.
+- **Clearer letters:** 5 no longer looks like S, 2 like Z, or B like G. Twelve letters and numbers in the app's font were redrawn.
+- **Navy teams are navy:** the Oilers, Canucks, Cowboys and others had grey jerseys.
+- **Fixed:** postponed and cancelled games showed as finished 0-0 games, and games more than a week away showed a weekday with no date.
+
 ## bitsports 0.18.0 — watch it in 128bitPlay
 
 - **128bitPlay in the Watch sheet:** a free option that opens 128bitPlay's Sports tab on this game, with the streams your Play addons have for it. Play shows live sports in sections by league with today's scores, and puts a bitsports scorebug over the video. The floating scoreboard starts too if you have it on.

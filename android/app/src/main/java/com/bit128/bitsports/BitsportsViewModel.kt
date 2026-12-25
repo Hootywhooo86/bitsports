@@ -13,6 +13,10 @@ import com.bit128.bitsports.alerts.AlertPlanner
 import com.bit128.bitsports.alerts.AlertScheduler
 import com.bit128.bitsports.alerts.LiveHub
 import com.bit128.bitsports.alerts.WatchStore
+import com.bit128.bitsports.log.How
+import com.bit128.bitsports.log.LogEntries
+import com.bit128.bitsports.log.LogStore
+import com.bit128.bitsports.log.LoggedGame
 import com.bit128.bitsports.nhl.DirectNhlSource
 import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.nhl.GameAnalysis
@@ -39,8 +43,11 @@ import java.time.Instant
 
 const val MAX_PER_SPORT = 4
 const val ALL_TAB = "all"
+/** Old games to look up each time the app opens, so a long log never floods the feeds. */
+private const val MAX_LOG_LOOKUPS = 5
+private val EASTERN = java.time.ZoneId.of("America/New_York")
 
-enum class Tab { HOME, SPORTS, FANTASY, SETTINGS }
+enum class Tab { HOME, SPORTS, FANTASY, LOG, SETTINGS }
 
 /** What a feed's note should say: [text] in warning colour only when the numbers are really stale. */
 data class FeedNote(val text: String, val warn: Boolean)
@@ -178,7 +185,7 @@ class BitsportsViewModel(
     fun favoriteEspnGames(): List<EspnGame> = teams.flatMap { t ->
         val league = Leagues.match(t.sport)?.takeIf { it.path != null } ?: return@flatMap emptyList()
         espnGames[league.key].orEmpty().filter { it.involves(t.team) }
-    }.distinctBy { it.id }.sortedWith(compareBy({ if (it.isLive) 0 else if (it.isOver) 2 else 1 }, { it.start }))
+    }.distinctBy { it.id }.sortedWith(compareBy({ it.order }, { it.start }))
 
     private fun nhlTeamOf(t: FollowedTeam) =
         if (Leagues.match(t.sport).let { it == null || it == Leagues.NHL }) NhlTeams.match(t.team) else null
@@ -282,7 +289,81 @@ class BitsportsViewModel(
         } catch (e: Exception) { emptyList() }
     }
 
+    // --- Game log -----------------------------------------------------------------------------
+
+    private val logStore = LogStore(appContext)
+    /** Games you went to or watched, in the order you added them. */
+    var gameLog by mutableStateOf(logStore.load())
+        private set
+    /** The Log tab is showing the list of past games to tick off. */
+    var logAdding by mutableStateOf(false)
+
+    fun logged(key: String) = gameLog.firstOrNull { it.key == key }
+
+    private fun setLog(games: List<LoggedGame>) {
+        if (games == gameLog) return
+        gameLog = games
+        logStore.save(games)
+    }
+
+    /** Your side is [rooting], or whichever team in it you follow (nobody if that's both or neither). */
+    fun logGame(g: LoggedGame, how: How, rooting: String? = null) {
+        if (logged(g.key) != null) return
+        val sport = com.bit128.bitsports.sports.Leagues.byKey(g.league)?.label ?: g.league
+        val mine = listOf(g.away, g.home).filter { isFollowing(it.name, sport) }.singleOrNull()?.abbrev
+        setLog(gameLog + g.copy(how = how, rooting = rooting ?: mine))
+        if (!g.isFinal) viewModelScope.launch { finishLog() }
+    }
+
+    fun updateLog(g: LoggedGame) = setLog(gameLog.map { if (it.key == g.key) g else it })
+    fun removeLog(key: String) = setLog(gameLog.filter { it.key != key })
+
+    /** Fills in scores for logged games that have ended since, from the feeds already on screen. */
+    private fun fillLog() {
+        if (gameLog.all { it.isFinal }) return
+        val fresh = (games.filter { it.state.isOver }.map { LogEntries.of(it) } + espnGames.values.flatten().map { LogEntries.of(it) })
+            .filter { it.isFinal }.associateBy { it.key }
+        setLog(gameLog.map { e -> fresh[e.key]?.takeIf { !e.isFinal }?.let { e.updatedFrom(it) } ?: e })
+    }
+
+    /** Games that ended while the app was shut have left the scoreboard, so look those up one by one. */
+    private suspend fun finishLog() {
+        fillLog()
+        val due = gameLog.filter { !it.isFinal && Duration.between(it.start, Instant.now()).toHours() >= 3 }
+            .sortedByDescending { it.start }.take(MAX_LOG_LOOKUPS)
+        for (e in due) {
+            val fresh = try {
+                if (e.isNhl) e.id.toLongOrNull()?.let { LogEntries.of(source.playByPlay(it).game) }
+                else com.bit128.bitsports.sports.Leagues.byKey(e.league)
+                    ?.let { espn.scoreboard(it, e.start.atZone(EASTERN).toLocalDate()) }?.map { LogEntries.of(it) }?.firstOrNull { it.key == e.key }
+            } catch (x: Exception) {
+                if (x is kotlinx.coroutines.CancellationException) throw x
+                null
+            }
+            // Read the entry again: you may have changed or removed it while the feed answered.
+            if (fresh?.isFinal == true) logged(e.key)?.let { updateLog(it.updatedFrom(fresh)) }
+        }
+    }
+
+    /** A team's finished games from one season, newest first (preseason left out). */
+    suspend fun pastNhl(abbrev: String, firstYear: Int): Result<List<LoggedGame>> = feed {
+        source.season(abbrev, firstYear).filter { it.gameType != 1 && it.game.state.isOver }.map { LogEntries.of(it) }.sortedByDescending { it.start }
+    }
+
+    /** One day's finished games in another league. */
+    suspend fun pastEspn(league: League, day: java.time.LocalDate): Result<List<LoggedGame>> = feed {
+        espn.scoreboard(league, day).map { LogEntries.of(it) }.filter { it.isFinal }
+    }
+
+    private suspend fun <T> feed(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        Result.failure(e)
+    }
+
     fun onForeground() {
+        viewModelScope.launch { finishLog() }
         // Opening the app mid-game starts the watcher if the background start was blocked.
         AlertScheduler.refresh(appContext)
         com.bit128.bitsports.calendar.BitcalSync.sync(appContext)
@@ -330,6 +411,7 @@ class BitsportsViewModel(
             gamesFetchedAt = Instant.now()
             gamesError = null
             com.bit128.bitsports.widget.Widgets.pushScoreboard(appContext, games)
+            fillLog()
             true
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -444,6 +526,7 @@ class BitsportsViewModel(
             r.onSuccess { games[key] = it }.onFailure { errors[key] = "Couldn't reach the scores feed." }
         }
         espnGames = games
+        fillLog()
         espnErrors = errors
     }
 

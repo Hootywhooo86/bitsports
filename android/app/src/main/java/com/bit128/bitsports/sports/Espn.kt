@@ -50,7 +50,10 @@ object Leagues {
     }
 }
 
-enum class EspnState { PRE, LIVE, POST }
+/** OFF is a game that isn't being played: postponed, cancelled, abandoned. ESPN files those as "post". */
+enum class EspnState { PRE, LIVE, POST, OFF;
+    val hasScore get() = this == LIVE || this == POST
+}
 
 data class EspnTeam(
     val id: String,
@@ -87,10 +90,15 @@ data class EspnGame(
 ) {
     val isLive get() = state == EspnState.LIVE
     val isOver get() = state == EspnState.POST
+    val isOff get() = state == EspnState.OFF
+    /** Live, then coming up, then final, then called off. */
+    val order get() = when (state) { EspnState.LIVE -> 0; EspnState.PRE -> 1; EspnState.POST -> 2; EspnState.OFF -> 3 }
     fun involves(team: String) = away.matches(team) || home.matches(team)
 }
 
 object EspnParser {
+    private val OFF = Regex("postponed|cancel|abandon|suspend|forfeit", RegexOption.IGNORE_CASE)
+
     fun scoreboard(json: String, league: League): List<EspnGame> =
         JSONObject(json).optJSONArray("events").objects().mapNotNull { e -> runCatching { game(e, league) }.getOrNull() }
 
@@ -109,7 +117,7 @@ object EspnParser {
         val type = e.optJSONObject("status")?.optJSONObject("type")
         val state = when (type?.optString("state")) {
             "in" -> EspnState.LIVE
-            "post" -> EspnState.POST
+            "post" -> if (OFF.containsMatchIn(type.optString("name") + " " + type.optString("shortDetail"))) EspnState.OFF else EspnState.POST
             else -> EspnState.PRE
         }
         val sit = c.optJSONObject("situation")
@@ -171,6 +179,10 @@ object EspnParser {
 class EspnSource(private val base: String = "https://site.api.espn.com/apis/site/v2/sports") {
     suspend fun scoreboard(league: League): List<EspnGame> =
         EspnParser.scoreboard(get("$base/${league.path}/scoreboard"), league)
+
+    /** Every game on one day, however long ago. ESPN's days run on Eastern time. */
+    suspend fun scoreboard(league: League, day: java.time.LocalDate): List<EspnGame> =
+        EspnParser.scoreboard(get("$base/${league.path}/scoreboard?limit=300&dates=${day.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)}"), league)
 
     suspend fun teams(league: League): List<EspnTeam> = EspnParser.teams(get("$base/${league.path}/teams"))
 

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bit128.bitsports.sports.SportIcon
@@ -174,7 +175,9 @@ fun LedBoard(cols: Int, rows: Int, items: List<Led>, modifier: Modifier = Modifi
 
 @Composable
 fun LedBoard(grid: LedGrid, modifier: Modifier = Modifier, unlit: Color = Color(0xFF161616)) {
-    val sweep = remember { Animatable(0f) }
+    // Previews and screenshots don't run animations, so there the lights start on.
+    val still = LocalInspectionMode.current
+    val sweep = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) { sweep.animateTo(1f, tween(650, easing = LinearEasing)) }
     // Smooth pixel art on a dark panel; [unlit] tints the panel (house lights, warm-up).
     PixelImage(grid, modifier.fillMaxWidth().aspectRatio(grid.cols.toFloat() / grid.rows), unlit.toArgb(), sweep.value)
@@ -212,6 +215,10 @@ private val ICONS: Map<String, Array<String>> = mapOf(
     "fantasy" to arrayOf(
         "#.......#", "##.###.##", ".#######.", ".##.#.##.", ".#######.",
         "..#####..", "...###...", "...###...", "..#####..",
+    ),
+    "ticket" to arrayOf(
+        ".........", "#########", "#.....#.#", "..###..#.", "..###..#.",
+        "..###..#.", "#.....#.#", "#########", ".........",
     ),
     "puck" to arrayOf(
         ".........", ".........", "..#####..", ".#######.", "#########",
@@ -349,9 +356,20 @@ fun PixelJersey(c1: Color, c2: Color, size: Dp) {
     }
 }
 
+/**
+ * A team colour that shows on the black ground. Navy is brightened but stays navy (Oilers, Canucks,
+ * Cowboys); a true black or charcoal becomes dark grey.
+ */
+fun clothColor(c: Color): Color {
+    if (c.luminance() >= 0.03f) return c
+    val top = maxOf(c.red, c.green, c.blue)
+    if (top - minOf(c.red, c.green, c.blue) < 0.08f) return Color(0xFF2A2A2A)
+    val k = 0.52f / top
+    return Color(c.red * k, c.green * k, c.blue * k)
+}
+
 fun DrawScope.drawJersey(c1: Color, c2: Color, x: Float, y: Float, cell: Float) {
-    // A near-black primary would vanish on the black ground, so it's drawn dark grey instead.
-    val body = if (c1.luminance() < 0.03f) Color(0xFF2A2A2A) else c1
+    val body = clothColor(c1)
     JERSEY.forEachIndexed { row, line ->
         line.forEachIndexed { col, ch ->
             val c = when (ch) { 'a' -> body; 'b' -> c2; else -> null }

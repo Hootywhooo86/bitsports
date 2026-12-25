@@ -322,7 +322,7 @@ private fun PeriodWhistle(vm: BitsportsViewModel) {
     }
 }
 
-/** Three places: Home (your teams), Sports (everything you watch), Settings (everything you can change). */
+/** Home (your teams), Sports (everything you watch), Fantasy, Log (games you've been to) and Settings. */
 @Composable
 fun AppShell(vm: BitsportsViewModel) {
     if (vm.tab != Tab.HOME) BackHandler { vm.tab = Tab.HOME }
@@ -351,6 +351,7 @@ fun AppShell(vm: BitsportsViewModel) {
                     Tab.HOME -> HomeTab(vm)
                     Tab.SPORTS -> SportsTab(vm)
                     Tab.FANTASY -> FantasyTab(vm)
+                    Tab.LOG -> LogTab(vm)
                     Tab.SETTINGS -> SettingsTab(vm)
                 }
             }
@@ -432,7 +433,7 @@ private fun Modifier.pixelButton(): Modifier = this.drawBehind {
     drawRect(BezelShade, Offset(size.width - px, 0f), Size(px, size.height))
 }
 
-private val NAV = listOf(Tab.HOME to "home", Tab.SPORTS to "sports", Tab.FANTASY to "fantasy", Tab.SETTINGS to "settings")
+private val NAV = listOf(Tab.HOME to "home", Tab.SPORTS to "sports", Tab.FANTASY to "fantasy", Tab.LOG to "ticket", Tab.SETTINGS to "settings")
 
 @Composable
 private fun BottomNav(vm: BitsportsViewModel) {

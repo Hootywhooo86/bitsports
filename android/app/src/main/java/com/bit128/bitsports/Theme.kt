@@ -198,8 +198,8 @@ internal fun Crest(colors: Pair<Color, Color>, size: Dp) {
         return
     }
     // A near-black primary would vanish on the black ground, so it's drawn dark grey instead.
-    val a = if (colors.first.luminance() < 0.03f) Card4 else colors.first
-    val b = if (colors.second.luminance() < 0.03f) Card4 else colors.second
+    val a = com.bit128.bitsports.ui.clothColor(colors.first)
+    val b = com.bit128.bitsports.ui.clothColor(colors.second)
     Canvas(Modifier.size(size)) {
         val n = SHIELD.size
         val cell = (this.size.minDimension / n).toInt().coerceAtLeast(1).toFloat()

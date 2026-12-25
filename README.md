@@ -197,3 +197,12 @@ decides otherwise.
   bar when a newer version is out; tap it to download the family-signed APK, which
   installs over the old one. New releases come from bumping `versionName` and pushing
   (`.github/workflows/android-apk.yml`).
+
+## Game Log (Android)
+
+The Log tab keeps games you went to or watched, on the device only (`log/LogStore.kt`). The
+numbers live in `log/GameLog.kt` and are unit tested. Rink stamps count NHL home rinks you
+logged in person, not neutral-site games. The design is in
+[Figma](https://www.figma.com/design/8NMyShCWexI351TPRX3xET).
+
+Text uses Pixelify Sans with twelve characters redrawn; `android/tools/clear_font.py` makes the files.

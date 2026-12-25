@@ -19,6 +19,8 @@ interface NhlSource {
     suspend fun extras(gameId: Long): GameExtras = GameExtras()
     suspend fun nextGames(abbrev: String): List<Game> = emptyList()
     suspend fun season(abbrev: String): List<ScheduleGame> = emptyList()
+    /** An older season, named by its first year (2019 is 2019-20). */
+    suspend fun season(abbrev: String, firstYear: Int): List<ScheduleGame> = emptyList()
     suspend fun standings(): List<StandingRow> = emptyList()
     suspend fun leaders(): List<LeaderBoard> = emptyList()
     /** Today's betting odds by game id (empty when the NHL lists none). */
@@ -129,6 +131,9 @@ class DirectNhlSource(
 
     override suspend fun season(abbrev: String): List<ScheduleGame> =
         NhlSeasonParser.season(get("$base/club-schedule-season/${abbrev.uppercase()}/now"))
+
+    override suspend fun season(abbrev: String, firstYear: Int): List<ScheduleGame> =
+        NhlSeasonParser.season(get("$base/club-schedule-season/${abbrev.uppercase()}/$firstYear${firstYear + 1}"))
 
     override suspend fun nextGames(abbrev: String): List<Game> =
         NhlParser.scoreboard(get("$base/club-schedule/${abbrev.uppercase()}/week/now"))

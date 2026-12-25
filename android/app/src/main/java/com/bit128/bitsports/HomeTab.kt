@@ -123,7 +123,7 @@ private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
         }
         useOther && leadOther != null -> {
             val g = leadOther
-            val has = g.state != EspnState.PRE
+            val has = g.state.hasScore
             fun ints(t: com.bit128.bitsports.sports.EspnTeam) = espnColors(t).let { it.first.toArgb() to it.second.toArgb() }
             val input = HockeyBoard.Input(
                 away = g.away.abbrev, awayColors = ints(g.away), home = g.home.abbrev, homeColors = ints(g.home),
@@ -253,7 +253,7 @@ private fun YourGames(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
                 Spacer(Modifier.height(10.dp))
             }
             other.forEach { g ->
-                EspnCard(g) { t -> vm.teams.any { t.matches(it.team) } }
+                EspnCard(vm, g) { t -> vm.teams.any { t.matches(it.team) } }
                 Spacer(Modifier.height(10.dp))
             }
             if (nhl.isEmpty() && other.isEmpty()) {

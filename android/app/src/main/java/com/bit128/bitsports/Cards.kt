@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bit128.bitsports.log.LogEntries
 import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.sports.EspnGame
 import com.bit128.bitsports.sports.EspnState
@@ -72,10 +73,10 @@ fun GameCard(g: Game, hero: Boolean, followed: Set<String>, onClick: () -> Unit)
 
 /** A game from another league. Tap to open the extra detail ESPN gives: venue, TV, leaders, situation. */
 @Composable
-fun EspnCard(g: EspnGame, mine: (EspnTeam) -> Boolean) {
+fun EspnCard(vm: BitsportsViewModel, g: EspnGame, mine: (EspnTeam) -> Boolean) {
     val ui = LocalUi.current
     var open by remember(g.id) { mutableStateOf(false) }
-    val hasScore = g.state != EspnState.PRE
+    val hasScore = g.state.hasScore
     CardBox(Modifier.clip(CardShape).clickable { open = !open }.animateContentSize()) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = if (ui.compactScores) 10.dp else 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = if (ui.compactScores) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,6 +114,10 @@ fun EspnCard(g: EspnGame, mine: (EspnTeam) -> Boolean) {
                     Text(where.joinToString(" · "), style = Type.Caption, color = Muted)
                 }
                 if (g.leaders.isEmpty() && g.situation == null && where.isEmpty()) Text("No extra detail for this one yet.", style = Type.BodySmall, color = Muted)
+                if (!g.isOff) {
+                    Spacer(Modifier.height(14.dp))
+                    LogButtons(vm, LogEntries.of(g), live = g.isLive)
+                }
             }
         }
     }
@@ -123,14 +128,21 @@ fun espnColors(t: EspnTeam): Pair<Color, Color> =
 
 private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 private val DAY_TIME = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US)
+private val DATE_TIME = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US)
 
-/** "7:00 PM" today, "Sun 1:00 PM" another day, ESPN's own words once it's started. */
+/** "7:00 PM" today, "Sun 1:00 PM" this week, "Oct 3, 7:00 PM" further out; ESPN's own words once it's started. */
 fun espnWhen(g: EspnGame, zone: ZoneId = ZoneId.systemDefault()): String =
     if (g.state != EspnState.PRE) g.status else whenText(g.start, zone)
 
-fun whenText(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+fun whenText(at: Instant, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): String {
     val t = at.atZone(zone)
-    return if (t.toLocalDate() == LocalDate.now(zone)) TIME.format(t) else DAY_TIME.format(t)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, t.toLocalDate())
+    return when (days) {
+        0L -> TIME.format(t)
+        // A bare weekday only means one thing for the next six days.
+        in 1L..6L -> DAY_TIME.format(t)
+        else -> DATE_TIME.format(t)
+    }
 }
 
 @Composable
