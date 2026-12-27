@@ -88,6 +88,9 @@ private fun HomeColumn(vm: BitsportsViewModel, nhl: List<Game>, other: List<Espn
             Spacer(Modifier.height(36.dp))
             YourTeamsCards(vm)
         }
+        val mine = vm.followedAbbrevs()
+        val chase = vm.milestones.filter { it.team in mine }.take(4) + vm.milestones.filter { it.team !in mine && it.big }.take(3)
+        com.bit128.bitsports.ui.MilestoneCard(chase, "Your teams first", mine, top = 36.dp)
         if (ui.showNews) {
             Spacer(Modifier.height(36.dp))
             NewsSection(vm)

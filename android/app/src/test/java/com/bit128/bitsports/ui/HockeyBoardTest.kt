@@ -52,4 +52,18 @@ class HockeyBoardTest {
         assertEquals("IN 5M", HockeyBoard.countdown(start, start.minusSeconds(300)))
         assertNull(HockeyBoard.countdown(start, start.minusSeconds(13 * 3600)))
     }
+
+    @Test fun aLateSeasonRecordFitsWhole() {
+        for (r in listOf("8-1-1", "18-18-1", "18-18-10")) {
+            val g = HockeyBoard.build(HockeyBoard.input(game(GameState.FUT), HockeyBoard.WHITE, start.minusSeconds(7200), records = r to r))
+            assertEquals(2, g.runs.count { it.s == r })
+            assertEquals(r, emptyList<String>(), g.touches())
+        }
+    }
+
+    @Test fun aStoppageTakesTheShotsLine() {
+        val live = game(GameState.LIVE, Clock(2, "REG", "10:00", false, false))
+        assertEquals(HockeyBoard.Zone.Line("ICING", HockeyBoard.WHITE), HockeyBoard.input(live, 0, stopped = "ICING").zone)
+        assertEquals("SHOTS 21-18", (HockeyBoard.input(live, 0).zone as HockeyBoard.Zone.Line).text)
+    }
 }

@@ -8,6 +8,22 @@
 - **Fixed: wrong points, goals and assists before a game.** "Players to watch" said "Season" but showed only the last 5 games. Season leaders now show full-season numbers, and the last 5 games have their own "Hot lately" list.
 - **Bitcal:** your "bitsports · NHL" calendar is renamed "GoalPix · NHL" at the next update, unless you gave it your own name.
 
+**In a game**
+- **Faceoff battle** (Stats): draws won in each end and the neutral zone, who beats whom, and every faceoff man's night.
+- **Hits and turnovers map** (Game): where the hits, giveaways and takeaways happen, both teams.
+- **Tired legs** (Game, live): who's in a long shift right now and who has played the most. If the NHL's shift chart is running late, it shows ice time only and says so.
+- **Why play stopped:** the scoreboard says icing, offside, TV timeout or a challenge until the puck drops again. The floating scoreboard does too.
+- **Penalties drawn** (Stats): who's earning the power plays.
+- **Goalies** (Lineups, tap one): saves at even strength and on each side of a power play, plus NHL EDGE save numbers by distance and the spots that beat him.
+- **Team tracking** (Stats): speed, hardest shot, distance skated and zone time for both teams, ranked out of 32.
+
+**Around the league**
+- **Playoffs** (Sports, NHL): how far your team is from the line, its points pace and roughly how many it needs (an estimate), which other games help or hurt, and a pixel bracket. Until the playoffs start, the bracket is "if the season ended today".
+- **Milestone watch** (Home): players close to a round career number, your teams first. An alert on game-day morning says who could do it that night; turn it off in Settings.
+- **More leaders:** power-play and shorthanded goals, plus-minus, ice time, faceoffs, penalty minutes and shutouts.
+- **Prospects** (Leaders): the young players on the way for each NHL team you follow.
+- **Fixed:** long records like 18-18-1 were cut off on the pregame board.
+
 ## bitsports 0.19.0 — the Game Log
 
 - **New Log tab:** keep every game you went to or watched, like a box of ticket stubs. It adds up your team's record, goals, overtimes, biggest win and streak, and stamps a jersey for every NHL rink you've been to.

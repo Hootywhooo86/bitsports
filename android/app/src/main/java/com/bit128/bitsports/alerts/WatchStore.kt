@@ -25,6 +25,10 @@ class WatchStore(context: Context) {
     fun markRecapped(gameId: Long, period: Int) =
         prefs.edit().putStringSet("recapped.$gameId", (recappedPeriods(gameId) + period).map { it.toString() }.toSet()).apply()
 
+    /** One milestone heads-up per game. */
+    fun milestoneSent(gameId: Long) = prefs.getBoolean("milestone.$gameId", false)
+    fun markMilestoneSent(gameId: Long) = prefs.edit().putBoolean("milestone.$gameId", true).apply()
+
     /** "Stop for tonight" on the mini scoreboard: this game only, today only. */
     fun skipTonight(gameId: Long) = prefs.edit().putString("skip.$gameId", LocalDate.now().toString()).apply()
     fun skippedTonight(gameId: Long) = prefs.getString("skip.$gameId", null) == LocalDate.now().toString()

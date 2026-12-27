@@ -33,19 +33,30 @@ fun ShotMap(shots: List<ShotMark>, away: NhlTeam?, home: NhlTeam?) {
             val y = if ((s.x < 0) == right) -s.y.toFloat() else s.y.toFloat()
             val (cx, cy) = PixelRink.at(x, y)
             val ink = if (right) awayLed else homeLed
-            if (s.isGoal) HeatMap.goalMark(g, cx, cy, ink) else g.fill(cx, cy, 2, 2, ink)
-            // The smooth rink: a round 6-pixel puck mark, ringed dark so overlaps stay readable.
+            if (!s.isGoal) { puck(g, fine, x, y, ink); continue }
+            HeatMap.goalMark(g, cx, cy, ink)
             val fx = ((x + 100f) / 200f * fine.cols).roundToInt(); val fy = ((42.5f - y) / 85f * fine.rows).roundToInt()
-            if (s.isGoal) HeatMap.fineGoal(fine, fx, fy, 2, ink)
-            else for (dy in -4..3) for (dx in -4..3) {
-                val d = (dx + 0.5f) * (dx + 0.5f) + (dy + 0.5f) * (dy + 0.5f)
-                if (d <= 9.5f) fine.put(fx + dx, fy + dy, ink) else if (d <= 16.5f && fine[(fx + dx).coerceIn(0, fine.cols - 1), (fy + dy).coerceIn(0, fine.rows - 1)] != PixelRink.BOARDS) fine.put(fx + dx, fy + dy, PixelRink.OUTSIDE)
-            }
+            HeatMap.fineGoal(fine, fx, fy, 2, ink)
         }
         g.detail = LedGrid.Detail(fine, 0, 0, 4)
         g
     }
     PixelGrid(grid)
+}
+
+/** One mark at a spot on the ice: a 2x2 LED on [g], and on the smooth rink a round puck ringed dark so overlaps stay readable. */
+internal fun puck(g: LedGrid, fine: LedGrid, x: Float, y: Float, ink: Int, big: Boolean = false) {
+    val (cx, cy) = PixelRink.at(x, y)
+    val s = if (big) 3 else 2
+    g.fill(cx, cy, s, s, ink)
+    val k = if (big) 1.7f else 1f
+    val reach = (4 * k).roundToInt()
+    val fx = ((x + 100f) / 200f * fine.cols).roundToInt(); val fy = ((42.5f - y) / 85f * fine.rows).roundToInt()
+    for (dy in -reach until reach) for (dx in -reach until reach) {
+        val d = ((dx + 0.5f) * (dx + 0.5f) + (dy + 0.5f) * (dy + 0.5f)) / (k * k)
+        if (d <= 9.5f) fine.put(fx + dx, fy + dy, ink)
+        else if (d <= 16.5f && fine[(fx + dx).coerceIn(0, fine.cols - 1), (fy + dy).coerceIn(0, fine.rows - 1)] != PixelRink.BOARDS) fine.put(fx + dx, fy + dy, PixelRink.OUTSIDE)
+    }
 }
 
 /**

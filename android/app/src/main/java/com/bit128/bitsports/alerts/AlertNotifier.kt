@@ -228,6 +228,17 @@ object AlertNotifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .build())
 
+    /** Game-day morning: who on your team could reach a round number tonight. */
+    fun milestones(context: Context, game: Game, text: String) {
+        ensureChannels(context)
+        post(context, ("m" + game.id).hashCode(),
+            base(context, CH_UPDATES, game.id)
+                .setContentTitle("Milestone watch · ${AlertCopy.nick(game.away.abbrev)} @ ${AlertCopy.nick(game.home.abbrev)}")
+                .setContentText(text.lineSequence().first())
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .build())
+    }
+
     /** Settings → "Send a test alert": a real goal alert, so you can hear and see what you'll get. */
     fun test(context: Context, prefs: UiPrefs, teamAbbrev: String?): Boolean {
         ensureChannels(context)

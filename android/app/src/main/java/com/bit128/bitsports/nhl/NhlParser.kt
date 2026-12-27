@@ -100,6 +100,7 @@ object NhlParser {
             shotType = d.optString("shotType").ifBlank { null },
             situationCode = p.optString("situationCode").ifBlank { null },
             details = d,
+            homeDefends = p.optString("homeTeamDefendingSide").ifBlank { null },
         )
     }
 }

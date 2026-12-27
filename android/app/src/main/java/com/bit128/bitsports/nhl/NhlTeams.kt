@@ -40,6 +40,14 @@ object NhlTeams {
         NhlTeam("WPG", "Winnipeg", "Jets", 0xFF041E42 to 0xFF004C97),
     )
 
+    /** The NHL's team numbers, for the feeds that don't take an abbreviation (EDGE tracking). */
+    val ids: Map<String, Int> = mapOf(
+        "ANA" to 24, "BOS" to 6, "BUF" to 7, "CAR" to 12, "CBJ" to 29, "CGY" to 20, "CHI" to 16, "COL" to 21,
+        "DAL" to 25, "DET" to 17, "EDM" to 22, "FLA" to 13, "LAK" to 26, "MIN" to 30, "MTL" to 8, "NJD" to 1,
+        "NSH" to 18, "NYI" to 2, "NYR" to 3, "OTT" to 9, "PHI" to 4, "PIT" to 5, "SEA" to 55, "SJS" to 28,
+        "STL" to 19, "TBL" to 14, "TOR" to 10, "UTA" to 68, "VAN" to 23, "VGK" to 54, "WPG" to 52, "WSH" to 15,
+    )
+
     private val byAbbrevMap = all.associateBy { it.abbrev }
     fun byAbbrev(a: String): NhlTeam? = byAbbrevMap[a.uppercase()]
 

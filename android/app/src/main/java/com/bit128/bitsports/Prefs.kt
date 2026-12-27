@@ -25,6 +25,8 @@ data class UiPrefs(
     val tapSounds: Boolean = false,
     // Which game alerts to send.
     val alertPregame: Boolean = true,
+    /** The morning of a game: someone on your team could hit a career milestone tonight. */
+    val alertMilestones: Boolean = true,
     val alertGoals: Boolean = true,
     val alertReplays: Boolean = true,
     val alertPeriods: Boolean = true,
@@ -75,6 +77,7 @@ class PrefsStore(context: Context) {
             soundEffects = prefs.getBoolean("soundEffects", d.soundEffects),
             tapSounds = prefs.getBoolean("tapSounds", d.tapSounds),
             alertPregame = prefs.getBoolean("alertPregame", d.alertPregame),
+            alertMilestones = prefs.getBoolean("alertMilestones", d.alertMilestones),
             alertGoals = prefs.getBoolean("alertGoals", d.alertGoals),
             alertReplays = prefs.getBoolean("alertReplays", d.alertReplays),
             alertPeriods = prefs.getBoolean("alertPeriods", d.alertPeriods),
@@ -100,6 +103,7 @@ class PrefsStore(context: Context) {
             .putBoolean("soundEffects", p.soundEffects)
             .putBoolean("tapSounds", p.tapSounds)
             .putBoolean("alertPregame", p.alertPregame)
+            .putBoolean("alertMilestones", p.alertMilestones)
             .putBoolean("alertGoals", p.alertGoals)
             .putBoolean("alertReplays", p.alertReplays)
             .putBoolean("alertPeriods", p.alertPeriods)

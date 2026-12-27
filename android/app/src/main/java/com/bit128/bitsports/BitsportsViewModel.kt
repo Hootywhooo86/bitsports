@@ -74,7 +74,7 @@ class BitsportsViewModel(
 
     var tab by mutableStateOf(Tab.HOME)
     var sportsLeague by mutableStateOf<String?>(null)
-    /** NHL on the Sports tab: 0 scores, 1 standings, 2 leaders. */
+    /** NHL on the Sports tab: 0 scores, 1 standings, 2 playoffs, 3 leaders. */
     var nhlView by mutableStateOf(0)
 
     var activeTab by mutableStateOf(ALL_TAB)
@@ -107,6 +107,12 @@ class BitsportsViewModel(
     var standings by mutableStateOf<List<com.bit128.bitsports.nhl.StandingRow>>(emptyList())
         private set
     var leaders by mutableStateOf<List<com.bit128.bitsports.nhl.LeaderBoard>>(emptyList())
+        private set
+    /** Players closing in on a round number, nearest first. */
+    var milestones by mutableStateOf<List<com.bit128.bitsports.nhl.Milestone>>(emptyList())
+        private set
+    /** The playoffs: the NHL's bracket once it's set, until then ours from the standings. */
+    var bracket by mutableStateOf<com.bit128.bitsports.nhl.Bracket?>(null)
         private set
     var leagueError by mutableStateOf<String?>(null)
         private set
@@ -448,6 +454,11 @@ class BitsportsViewModel(
             rankMoves = com.bit128.bitsports.ui.RankMoves.update(appContext, standings)
             leaders = try { source.leaders() } catch (e: java.io.IOException) { leaders }
             leagueAt = Instant.now()
+            val playoffs = games.any { (it.id / 10_000) % 100 == 3L }
+            milestones = try { source.milestones(playoffs) } catch (e: java.io.IOException) { milestones }
+            val set = playoffs || com.bit128.bitsports.nhl.Bracket.seasonDone(standings)
+            bracket = (if (set) source.bracket(standings.firstOrNull()?.season?.rem(10_000) ?: 0) else null)
+                ?: com.bit128.bitsports.nhl.Bracket.projected(standings)
             leagueError = null
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

@@ -27,6 +27,7 @@ import com.bit128.bitsports.alerts.AlertPlanner
 import com.bit128.bitsports.log.LogEntries
 import com.bit128.bitsports.nhl.Game
 import com.bit128.bitsports.nhl.GameAnalysis
+import com.bit128.bitsports.nhl.GameTallies
 import com.bit128.bitsports.nhl.GameDetail
 import com.bit128.bitsports.nhl.GameExtras
 import com.bit128.bitsports.nhl.GoalEvent
@@ -78,7 +79,7 @@ fun GameScreen(vm: BitsportsViewModel, onBack: () -> Unit) {
                 PixelLoading("Loading game…", inset = false)
                 return@Column
             }
-            Board(game, x, vm.boardFlash)
+            Board(game, x, vm.boardFlash, d?.let(GameTallies::stoppedFor))
             Spacer(Modifier.height(12.dp))
             MediaBar(vm, game, d, x)
             LiveUpdateToggle(game, vm.followedAbbrevs())
@@ -89,7 +90,7 @@ fun GameScreen(vm: BitsportsViewModel, onBack: () -> Unit) {
             Segmented(GameTab.entries.map { it.label }, tab.ordinal) { tab = GameTab.entries[it] }
             Spacer(Modifier.height(24.dp))
             when (tab) {
-                GameTab.GAME -> GameTabContent(game, d, x) { goals, goal -> vm.playClips(game, goals, goal) }
+                GameTab.GAME -> GameTabContent(vm, game, d, x) { goals, goal -> vm.playClips(game, goals, goal) }
                 GameTab.LINEUPS -> {
                     StartingLinesView(game, vm.startingLines)
                     LineupsTab(game, x)
@@ -106,11 +107,11 @@ private fun colorsOf(abbrev: String) = teamColors(teamName(abbrev))
 
 /** The LED board, then each side's jersey, name and record. */
 @Composable
-private fun Board(g: Game, x: GameExtras?, flash: HockeyBoard.Flash? = null) {
+private fun Board(g: Game, x: GameExtras?, flash: HockeyBoard.Flash? = null, stopped: String? = null) {
     val hasScore = g.state.isLive || g.state.isOver
     CardBox {
         Column(Modifier.padding(10.dp)) {
-            HockeyLedBoard(HockeyBoard.input(g, LocalUi.current.accent.toInt(), records = x?.away?.record to x?.home?.record).copy(flash = flash))
+            HockeyLedBoard(HockeyBoard.input(g, LocalUi.current.accent.toInt(), records = x?.away?.record to x?.home?.record, stopped = stopped).copy(flash = flash))
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TeamBlock(g.away.abbrev, x?.away, Modifier.weight(1f))
@@ -141,14 +142,16 @@ private fun TeamBlock(abbrev: String, t: TeamExtras?, modifier: Modifier) {
 // ---------- Game tab ----------
 
 @Composable
-private fun GameTabContent(g: Game, d: GameDetail?, x: GameExtras?, onClip: (List<GoalEvent>, GoalEvent) -> Unit = { _, _ -> }) {
+private fun GameTabContent(vm: BitsportsViewModel, g: Game, d: GameDetail?, x: GameExtras?, onClip: (List<GoalEvent>, GoalEvent) -> Unit = { _, _ -> }) {
     val started = d != null && d.plays.isNotEmpty()
     if (g.state.isLive && x != null) {
         OnIceSection(g, x)
         Spacer(Modifier.height(32.dp))
+        LegsCard(g, x) // ui/GameTallyViews.kt, like the faceoff, contact and penalty cards
     }
     if (!started) {
         Matchup(g, x)
+        MilestoneCard(vm.milestones.filter { it.team == g.away.abbrev || it.team == g.home.abbrev }.take(6), "Players in this game")
         return
     }
     val away = NhlTeams.byAbbrev(g.away.abbrev)
@@ -156,6 +159,8 @@ private fun GameTabContent(g: Game, d: GameDetail?, x: GameExtras?, onClip: (Lis
     Linescore(g, d!!)
     Spacer(Modifier.height(32.dp))
     ShotMapSection(g, d, away, home)
+    Spacer(Modifier.height(32.dp))
+    ContactMapCard(g, d)
 
     val goals = GameAnalysis.goals(d)
     Spacer(Modifier.height(32.dp))
@@ -478,15 +483,19 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
         }
         if (t.goalieSeason.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
-            SectionHead("GOALIES", "Season")
+            SectionHead("GOALIES", "Season · tap for tracking")
             CardBox {
                 t.goalieSeason.forEachIndexed { i, gs ->
                     if (i > 0) PixelRule()
-                    Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Number(gs.number, colors)
-                        Spacer(Modifier.width(12.dp))
-                        Text(gs.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Text("${gs.record} · %.2f".format(gs.gaa), style = Type.Caption, color = Muted)
+                    var open by remember(gs.id) { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().clickable { open = !open }.animateContentSize().padding(16.dp, 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Number(gs.number, colors)
+                            Spacer(Modifier.width(12.dp))
+                            Text(gs.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("${gs.record} · %.2f".format(gs.gaa), style = Type.Caption, color = Muted)
+                        }
+                        if (open && gs.id > 0) GoalieEdge(gs.id, abbrev)
                     }
                 }
             }
@@ -511,22 +520,29 @@ private fun LineupsTab(g: Game, x: GameExtras?) {
             }
         }
         Spacer(Modifier.height(24.dp))
-        SectionHead("GOALIES", "")
+        SectionHead("GOALIES", "Tap for more")
         CardBox {
             t.goalies.forEachIndexed { i, gl ->
                 if (i > 0) PixelRule()
-                Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Number(gl.number, colors)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(gl.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
-                        if (gl.starter) Label("STARTER", color = Color(LocalUi.current.accent))
+                var open by remember(gl.id) { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().clickable { open = !open }.animateContentSize().padding(16.dp, 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Number(gl.number, colors)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(gl.name, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold)
+                            if (gl.starter) Label("STARTER", color = Color(LocalUi.current.accent))
+                        }
+                        if (gl.id in onIce) { OnIceDot(); Spacer(Modifier.width(8.dp)) }
+                        Text(
+                            if (gl.shotsAgainst > 0) "${gl.saves}/${gl.shotsAgainst} saves · ${gl.toi}" else gl.toi.takeIf { it != "00:00" } ?: "–", style = Type.Caption,
+                            color = Muted,
+                        )
                     }
-                    if (gl.id in onIce) { OnIceDot(); Spacer(Modifier.width(8.dp)) }
-                    Text(
-                        if (gl.shotsAgainst > 0) "${gl.saves}/${gl.shotsAgainst} saves · ${gl.toi}" else gl.toi.takeIf { it != "00:00" } ?: "–", style = Type.Caption,
-                        color = Muted,
-                    )
+                    if (open) {
+                        GoalieSplit(gl, abbrev)
+                        GoalieEdge(gl.id, abbrev)
+                    }
                 }
             }
         }
@@ -672,6 +688,11 @@ private fun StatsTab(vm: BitsportsViewModel, g: Game, d: GameDetail?, x: GameExt
     } else {
         if (x == null) PixelLoading("Loading stats…", inset = false) else Text("Stats start at puck drop.", style = Type.Body, color = Muted)
     }
+    if (d != null && d.plays.isNotEmpty()) {
+        FaceoffCard(g, d)
+        PenaltiesDrawnCard(g, d)
+    }
+    TeamEdgeCard(g)
     val periods = d?.let { finishedPeriods(it) }.orEmpty()
     if (d != null && periods.isNotEmpty()) {
         Spacer(Modifier.height(32.dp))

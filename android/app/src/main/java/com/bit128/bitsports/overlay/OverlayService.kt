@@ -181,7 +181,7 @@ class OverlayService : Service() {
     private fun drawBoard(frame: Int = 0) {
         val d = detail ?: return
         if (takeover?.isActive == true) return
-        val input = HockeyBoard.input(d.game, accent)
+        val input = HockeyBoard.input(d.game, accent, stopped = com.bit128.bitsports.nhl.GameTallies.stoppedFor(d))
         board?.let { boardBuffer.show(it, HockeyBoard.build(input, frame)) }
     }
 

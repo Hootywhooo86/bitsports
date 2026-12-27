@@ -139,6 +139,7 @@ fun SettingsTab(vm: BitsportsViewModel) {
                 }
                 Option("Game alerts", "For your NHL teams, even with the app closed.", divider = false) {
                     ToggleRow("30 minutes before puck drop", ui.alertPregame) { set(ui.copy(alertPregame = it)) }
+                    ToggleRow("Milestones within reach (game-day morning)", ui.alertMilestones) { set(ui.copy(alertMilestones = it)) }
                     ToggleRow("Goals", ui.alertGoals) { set(ui.copy(alertGoals = it)) }
                     ToggleRow("Goal replays", ui.alertReplays) { set(ui.copy(alertReplays = it)) }
                     ToggleRow("End-of-period stats", ui.alertPeriods) { set(ui.copy(alertPeriods = it)) }

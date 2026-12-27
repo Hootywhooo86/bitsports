@@ -39,6 +39,15 @@ interface NhlSource {
     suspend fun tape(): Map<String, Tape> = emptyMap()
     /** A skater's NHL EDGE tracking numbers this season (null for goalies and players without any). */
     suspend fun edgeSkater(playerId: Int): EdgeSkater? = null
+    suspend fun edgeGoalie(playerId: Int): EdgeGoalie? = null
+    suspend fun edgeTeam(abbrev: String): EdgeTeam? = null
+    suspend fun prospects(abbrev: String): List<Prospect> = emptyList()
+    /** Players closing in on a round number; [playoffs] for career playoff numbers. */
+    suspend fun milestones(playoffs: Boolean = false): List<Milestone> = emptyList()
+    /** The NHL's playoff bracket for the spring of [year]. */
+    suspend fun bracket(year: Int): Bracket? = null
+    /** Player ids on a team's active roster. */
+    suspend fun rosterIds(abbrev: String): Set<Int> = emptySet()
 }
 
 class DirectNhlSource(
@@ -73,8 +82,8 @@ class DirectNhlSource(
 
     override suspend fun leaders(): List<LeaderBoard> {
         suspend fun optional(url: String) = try { get(url) } catch (e: IOException) { null }
-        val skaters = optional("$base/skater-stats-leaders/current?categories=points,goals,assists&limit=10")
-        val goalies = optional("$base/goalie-stats-leaders/current?categories=wins,savePctg,goalsAgainstAverage&limit=10")
+        val skaters = optional("$base/skater-stats-leaders/current?limit=10")
+        val goalies = optional("$base/goalie-stats-leaders/current?limit=10")
         if (skaters == null && goalies == null) throw IOException("NHL leaders unreachable")
         return NhlLeagueParser.leaders(skaters, goalies)
     }
@@ -124,6 +133,29 @@ class DirectNhlSource(
     override suspend fun edgeSkater(playerId: Int): EdgeSkater? = try {
         EdgeParser.skater(get("$base/edge/skater-detail/$playerId/now")).takeIf { !it.isEmpty }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
+    /** Tracking and prospects are extras: a team or player without them just doesn't show the card. */
+    private suspend fun <T> extra(load: suspend () -> T): T? = try { load() }
+    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
+    override suspend fun edgeGoalie(playerId: Int): EdgeGoalie? =
+        extra { EdgeParser.goalie(get("$base/edge/goalie-detail/$playerId/now")) }?.takeIf { it.ranges.isNotEmpty() }
+
+    override suspend fun edgeTeam(abbrev: String): EdgeTeam? =
+        NhlTeams.ids[abbrev]?.let { id -> extra { EdgeParser.team(get("$base/edge/team-detail/$id/now")) } }?.takeIf { !it.isEmpty }
+
+    override suspend fun prospects(abbrev: String): List<Prospect> = Prospect.parse(get("$base/prospects/${abbrev.uppercase()}"))
+
+    override suspend fun milestones(playoffs: Boolean): List<Milestone> {
+        val skaters = extra { get("$stats/milestones/skaters") }
+        val goalies = extra { get("$stats/milestones/goalies") }
+        if (skaters == null && goalies == null) throw IOException("NHL milestones unreachable")
+        return Milestone.parse(skaters, goalies, playoffs = playoffs)
+    }
+
+    override suspend fun bracket(year: Int): Bracket? = extra { Bracket.parse(get("$base/playoff-bracket/$year")) }?.takeIf { it.series.isNotEmpty() }
+
+    override suspend fun rosterIds(abbrev: String): Set<Int> = extra { NhlLeagueParser.rosterIds(get("$base/roster/${abbrev.uppercase()}/current")) }.orEmpty()
 
     override suspend fun injuries(): List<Injury> = Injuries.parse(get("$espn/injuries"))
 

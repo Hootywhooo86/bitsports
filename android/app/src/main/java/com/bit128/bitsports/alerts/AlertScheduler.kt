@@ -70,6 +70,7 @@ object AlertScheduler {
                     if (watchAt.isAfter(now)) alarm(app, ACTION_WATCH, g.id, watchAt)
                     else if (!WatchStore(app).skippedTonight(g.id) && !GameWatchService.start(app, g.id)) pulseSoon(app, g.id)
                 }
+                runCatching { milestoneAlerts(app, followed, mine) }
             } catch (e: Exception) {
                 AlertLog(app).failed("Couldn't load today's schedule", e)
                 // Offline: try again in 30 minutes rather than waiting for tomorrow or an app open.
@@ -78,6 +79,24 @@ object AlertScheduler {
             } finally {
                 onDone()
             }
+        }
+    }
+
+    /** One quiet heads-up per game, from 8 in the morning until puck drop. A miss just waits for the next refresh. */
+    private suspend fun milestoneAlerts(context: Context, followed: Set<String>, mine: List<Game>) {
+        if (!PrefsStore(context).load().alertMilestones || LocalTime.now().hour < 8 || !AlertNotifier.canPost(context)) return
+        val store = WatchStore(context)
+        val due = mine.filter { !it.state.isLive && it.startUtc.isAfter(Instant.now()) && !store.milestoneSent(it.id) }
+        if (due.isEmpty()) return
+        val source = DirectNhlSource()
+        val all = source.milestones(playoffs = due.any { (it.id / 10_000) % 100 == 3L })
+        for (g in due) {
+            val teams = setOf(g.away.abbrev, g.home.abbrev) intersect followed
+            // No roster means the feed didn't answer, so try again next time instead of marking it done.
+            val rosters = teams.map { source.rosterIds(it) }
+            if (rosters.any { it.isEmpty() }) continue
+            store.markMilestoneSent(g.id)
+            com.bit128.bitsports.nhl.Milestone.alert(all, teams, rosters.flatten().toSet())?.let { AlertNotifier.milestones(context, g, it) }
         }
     }
 

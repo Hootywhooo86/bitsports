@@ -22,13 +22,15 @@ data class StandingRow(
     val goalDiff: Int,
     val l10: String,
     val streak: String?,
+    /** 20262027 for 2026-27. */
+    val season: Int = 0,
 ) {
     val record get() = "$wins-$losses-$otLosses"
 }
 
 data class Leader(val name: String, val number: Int?, val team: String, val pos: String, val value: String)
 
-data class LeaderBoard(val label: String, val leaders: List<Leader>)
+data class LeaderBoard(val label: String, val leaders: List<Leader>, val goalies: Boolean = false)
 
 object NhlLeagueParser {
     fun standings(json: String): List<StandingRow> =
@@ -51,15 +53,26 @@ object NhlLeagueParser {
                     goalDiff = t.optInt("goalDifferential"),
                     l10 = "${t.optInt("l10Wins")}-${t.optInt("l10Losses")}-${t.optInt("l10OtLosses")}",
                     streak = t.optString("streakCode").ifBlank { null }?.let { it + t.optInt("streakCount") },
+                    season = t.optInt("seasonId"),
                 )
             }
         }
 
-    private val SKATER = linkedMapOf("points" to "Points", "goals" to "Goals", "assists" to "Assists")
-    private val GOALIE = linkedMapOf("wins" to "Goalie wins", "savePctg" to "Save %", "goalsAgainstAverage" to "Goals against avg")
+    private val SKATER = linkedMapOf(
+        "points" to "Points", "goals" to "Goals", "assists" to "Assists", "goalsPp" to "Power-play goals", "goalsSh" to "Shorthanded goals",
+        "plusMinus" to "Plus-minus", "toi" to "Ice time per game", "faceoffLeaders" to "Faceoff win %", "penaltyMins" to "Penalty minutes",
+    )
+    private val GOALIE = linkedMapOf("wins" to "Goalie wins", "savePctg" to "Save %", "goalsAgainstAverage" to "Goals against avg", "shutouts" to "Shutouts")
+
+    fun rosterIds(json: String): Set<Int> = JSONObject(json).let { o ->
+        listOf("forwards", "defensemen", "goalies").flatMap { k ->
+            val a = o.optJSONArray(k) ?: JSONArray()
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("id") }
+        }.toSet()
+    }
 
     fun leaders(skaters: String?, goalies: String?): List<LeaderBoard> {
-        fun boards(json: String?, cats: Map<String, String>): List<LeaderBoard> {
+        fun boards(json: String?, cats: Map<String, String>, goalies: Boolean): List<LeaderBoard> {
             val o = json?.let(::JSONObject) ?: return emptyList()
             return cats.mapNotNull { (key, label) ->
                 val a = o.optJSONArray(key) ?: return@mapNotNull null
@@ -71,10 +84,10 @@ object NhlLeagueParser {
                         pos = p.optString("position"),
                         value = value(key, p.opt("value")),
                     )
-                })
+                }, goalies)
             }
         }
-        return boards(skaters, SKATER) + boards(goalies, GOALIE)
+        return boards(skaters, SKATER, false) + boards(goalies, GOALIE, true)
     }
 
     private fun value(key: String, v: Any?): String {
@@ -82,6 +95,9 @@ object NhlLeagueParser {
         return when (key) {
             "savePctg" -> ".%03d".format((d * 1000).toInt())
             "goalsAgainstAverage" -> "%.2f".format(d)
+            "toi" -> "%d:%02d".format(d.toInt() / 60, d.toInt() % 60)
+            "faceoffLeaders" -> "%.1f".format(java.util.Locale.ROOT, d * 100)
+            "plusMinus" -> "%+d".format(d.toInt())
             else -> d.toInt().toString()
         }
     }

@@ -80,11 +80,12 @@ private fun LeagueChip(l: League, selected: Boolean, live: Int, onClick: () -> U
 
 @Composable
 private fun NhlBoard(vm: BitsportsViewModel) {
-    Segmented(listOf("Scores", "Standings", "Leaders"), vm.nhlView) { vm.nhlView = it }
+    Segmented(listOf("Scores", "Standings", "Playoffs", "Leaders"), vm.nhlView) { vm.nhlView = it }
     Spacer(Modifier.height(20.dp))
     when (vm.nhlView) {
         1 -> StandingsView(vm)
-        2 -> LeadersView(vm)
+        2 -> com.bit128.bitsports.ui.PlayoffsView(vm)
+        3 -> LeadersView(vm)
         else -> NhlScores(vm)
     }
 }

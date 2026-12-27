@@ -84,7 +84,7 @@ The Android app (`android/`) is where this lives today:
 android/app/src/main/java/com/bit128/bitsports/
   MainActivity.kt   # shell: Home / Sports / Settings tabs, pixel bottom nav
   HomeTab.kt        # your teams only: LED jumbotron, your games, next up, standings, news
-  SportsTab.kt      # every game in the sports you watch; NHL adds standings + leaders
+  SportsTab.kt      # every game in the sports you watch; NHL adds standings, playoffs, leaders + prospects
   HockeyViews.kt    # standings (division / wild card / league), leaders, your-team cards
   SettingsTab.kt    # team picker, watched sports, look, goal moment, alerts
   nhl/              # NHL feed: scoreboard, play-by-play, extras (lineups,
@@ -201,6 +201,16 @@ decides otherwise.
   bar when a newer version is out; tap it to download the family-signed APK, which
   installs over the old one. New releases come from bumping `versionName` and pushing
   (`.github/workflows/android-apk.yml`).
+
+## Hockey depth (Android)
+
+- `nhl/GameTallies.kt` sums the play-by-play (faceoffs, hits, penalties drawn, why play stopped,
+  tired legs); `ui/GameTallyViews.kt` draws it.
+- `nhl/PlayoffRace.kt` works out the race and the projected bracket from the standings, and is
+  tested against the NHL's own projection. Points needed is an estimate. The season is 84 games
+  from 2026-27.
+- `nhl/Milestones.kt`, `nhl/Prospects.kt` and `nhl/Edge.kt` read the NHL's milestone, prospect and
+  EDGE tracking feeds. All are extras: if one doesn't answer, its card just isn't there.
 
 ## Game Log (Android)
 

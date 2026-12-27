@@ -48,6 +48,8 @@ data class Play(
     val shotType: String?,
     val situationCode: String?,
     val details: JSONObject,
+    /** Which end the home team is defending ("left" or "right"); it changes every period. */
+    val homeDefends: String? = null,
 )
 
 data class GameDetail(

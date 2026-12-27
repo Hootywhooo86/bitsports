@@ -70,9 +70,23 @@ data class GoalieLine(
     val shotsAgainst: Int,
     val toi: String,
     val starter: Boolean,
+    /** Saves and shots faced at even strength, against a power play, and while his own team had one. */
+    val even: SaveSplit = SaveSplit(0, 0),
+    val versusPp: SaveSplit = SaveSplit(0, 0),
+    val versusSh: SaveSplit = SaveSplit(0, 0),
 )
 
-data class GoalieSeason(val name: String, val number: Int?, val record: String, val gaa: Double, val svPct: Double)
+data class SaveSplit(val saves: Int, val shots: Int) {
+    companion object {
+        /** The box score writes these as "17/18". */
+        fun of(s: String): SaveSplit {
+            val p = s.split("/")
+            return SaveSplit(p.getOrNull(0)?.trim()?.toIntOrNull() ?: 0, p.getOrNull(1)?.trim()?.toIntOrNull() ?: 0)
+        }
+    }
+}
+
+data class GoalieSeason(val name: String, val number: Int?, val record: String, val gaa: Double, val svPct: Double, val id: Int = 0)
 
 data class LeaderPair(val label: String, val awayName: String, val awayValue: String, val homeName: String, val homeValue: String)
 
@@ -198,6 +212,9 @@ object NhlExtrasParser {
         shotsAgainst = o.optInt("shotsAgainst"),
         toi = o.optString("toi", "00:00"),
         starter = o.optBoolean("starter"),
+        even = SaveSplit.of(o.optString("evenStrengthShotsAgainst")),
+        versusPp = SaveSplit.of(o.optString("powerPlayShotsAgainst")),
+        versusSh = SaveSplit.of(o.optString("shorthandedShotsAgainst")),
     )
 
     private fun goalieSeason(o: JSONObject) = GoalieSeason(
@@ -206,6 +223,7 @@ object NhlExtrasParser {
         record = o.optString("record"),
         gaa = o.optDouble("gaa", 0.0),
         svPct = o.optDouble("savePctg", 0.0),
+        id = o.optInt("playerId"),
     )
 
     /** "last_5_games" reads as "Last 5 games". */
@@ -305,6 +323,9 @@ object OnIce {
         val asOf: Int,
         /** The moment shown, as the game clock reads it ("10:00" left). */
         val clock: String,
+        /** The moment shown, in seconds into the period, and how far that is behind the game clock. */
+        val at: Int,
+        val behind: Int,
         /** The chart is more than ~90s behind the game clock. */
         val lagging: Boolean,
     )
@@ -336,6 +357,8 @@ object OnIce {
             period = c.period,
             asOf = asOf,
             clock = (periodLength(game.id, c.periodType) - t).let { "%d:%02d".format(it / 60, it % 60) },
+            at = t,
+            behind = (elapsed - asOf).coerceAtLeast(0),
             lagging = elapsed - asOf > 90,
         )
     }

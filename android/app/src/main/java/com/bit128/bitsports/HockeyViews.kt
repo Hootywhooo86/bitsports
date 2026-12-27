@@ -33,7 +33,7 @@ import com.bit128.bitsports.ui.PixelShape
 
 // Hockey beyond tonight's games: where your teams sit, the standings, and the league leaders.
 
-private fun ordinal(n: Int) = n.toString() + when {
+internal fun ordinal(n: Int) = n.toString() + when {
     n % 100 in 11..13 -> "th"
     n % 10 == 1 -> "st"
     n % 10 == 2 -> "nd"
@@ -224,7 +224,14 @@ fun LeadersView(vm: BitsportsViewModel) {
         return
     }
     val followed = vm.followedAbbrevs()
-    boards.forEach { b ->
+    var who by remember { mutableIntStateOf(0) }
+    Segmented(listOf("Skaters", "Goalies", "Prospects"), who) { who = it }
+    Spacer(Modifier.height(16.dp))
+    if (who == 2) {
+        com.bit128.bitsports.ui.ProspectsView(followed)
+        return
+    }
+    boards.filter { it.goalies == (who == 1) }.forEach { b ->
         LeaderCard(b, followed)
         Spacer(Modifier.height(14.dp))
     }

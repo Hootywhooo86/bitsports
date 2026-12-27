@@ -110,7 +110,7 @@ object HockeyBoard {
     }
 
     /** For an NHL game. [records] (away, home) fill the sub line before puck drop. */
-    fun input(g: Game, accent: Int, now: Instant = Instant.now(), records: Pair<String?, String?> = null to null): Input {
+    fun input(g: Game, accent: Int, now: Instant = Instant.now(), records: Pair<String?, String?> = null to null, stopped: String? = null): Input {
         val has = g.state.isLive || g.state.isOver
         val c = g.clock
         val banner = Strengths.banner(g)
@@ -122,6 +122,8 @@ object HockeyBoard {
             banner?.kind == Strengths.Kind.PP -> Zone.PowerPlay(banner.text,
                 g.situation?.timeRemaining?.let { NhlExtrasParser.seconds(it) })
             banner != null -> Zone.Line(banner.text, WARN)
+            // A whistle: say why until the puck drops again.
+            stopped != null && g.state.isLive -> Zone.Line(stopped, WHITE)
             has && g.away.sog != null -> Zone.Line("SHOTS ${g.away.sog}-${g.home.sog}", MUTED)
             !g.scheduleOk -> Zone.Line("POSTPONED", WARN)
             !has && untilDrop in -600 until 3600 -> Zone.Countdown(untilDrop.coerceAtLeast(0), rival)
@@ -186,8 +188,8 @@ object HockeyBoard {
         g.textRight(h, COLS - 5, 2, i.homeInk ?: led(i.homeColors))
         g.fill(4, 10, aw, 1, i.awayColors.first); g.fill(4, 11, aw, 1, i.awayColors.second)
         g.fill(COLS - 4 - hw, 10, hw, 1, i.homeColors.first); g.fill(COLS - 4 - hw, 11, hw, 1, i.homeColors.second)
-        i.awaySub?.let { g.text(it.take(6), 4, 14, MUTED) }
-        i.homeSub?.let { g.textRight(it.take(6), COLS - 5, 14, MUTED) }
+        i.awaySub?.let { g.text(it.take(8), 4, 14, MUTED) }
+        i.homeSub?.let { g.textRight(it.take(8), COLS - 5, 14, MUTED) }
 
         // The score: each side's number lit by whether it's leading, so you read it from across the room.
         val room = COLS - 2 * (4 + maxOf(aw, hw, 29) + 3)
@@ -203,7 +205,9 @@ object HockeyBoard {
             g.text("-", x0 + left.length * step, y, DIM, scale)
             g.text(right, x0 + (left.length + 1) * step, y, if (homeLead) WHITE else MUTED, scale)
         } else {
-            g.textCenter("VS", 2, MUTED, 3)
+            // "18-18-10" is wide: the VS steps down a size so a late-season record still fits whole.
+            val wide = maxOf(i.awaySub?.length ?: 0, i.homeSub?.length ?: 0) > 7
+            g.textCenter("VS", if (wide) 6 else 2, MUTED, if (wide) 2 else 3)
         }
 
         // Lub-dub: two quick bright beats, then a rest.

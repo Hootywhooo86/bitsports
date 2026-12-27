@@ -44,7 +44,8 @@ object PlayText {
             }
             "giveaway" -> "Giveaway by ${who("playerId") ?: "?"}"
             "takeaway" -> "Takeaway by ${who("playerId") ?: "?"}"
-            "stoppage" -> "Stoppage" + reason(det.optString("reason"))
+            "stoppage" -> "Stoppage" + listOf("reason", "secondaryReason").map { det.optString(it) }.filter { it.isNotBlank() }
+                .map { GameTallies.stopWords(it).lowercase().replace("tv ", "TV ") }.distinct().joinToString("") { " · $it" }
             "period-end" -> "End of the period"
             else -> p.type.replace('-', ' ')
         }
