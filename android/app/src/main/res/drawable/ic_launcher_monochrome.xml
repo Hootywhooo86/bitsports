@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The GoalPix mark in one colour, for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="20" android:scaleX="2.25" android:scaleY="2.25">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M3,13h4v2h-4zM7,5h2v1h-2zM7,20h18v2h-18zM8,6h2v1h-2zM8,23h16v2h-16zM9,7h2v1h-2zM9,13h2v4h-2zM9,17h14v3h-14zM10,12h1v1h-1zM10,11h2v1h-2zM11,10h10v1h-10zM13,9h6v1h-6zM13,12h9v1h-9zM13,13h10v4h-10zM14,11h8v1h-8zM15,3h2v4h-2zM22,7h2v1h-2zM23,6h2v1h-2zM24,5h2v1h-2zM25,13h4v2h-4z" />
+    </group>
+</vector>

@@ -1,3 +1,12 @@
+## GoalPix 0.20.0 — a new name and a goal light
+
+**bitsports is now GoalPix.** Same app, same 128bit family.
+
+- **New name and logo:** a pixel goal light, on the app icon, notifications, watch app and web page. It works with Android's themed icons too.
+- **The light flashes:** when your team scores, the goal light at the top of the app keeps flashing after the goal animation.
+- **It's an update, not a new app:** it installs over bitsports, so your teams, settings, widgets and Game Log stay. Links from 128bitPlay still work.
+- **Bitcal:** your "bitsports · NHL" calendar is renamed "GoalPix · NHL" at the next update, unless you gave it your own name.
+
 ## bitsports 0.19.0 — the Game Log
 
 - **New Log tab:** keep every game you went to or watched, like a box of ticket stubs. It adds up your team's record, goals, overtimes, biggest win and streak, and stamps a jersey for every NHL rink you've been to.

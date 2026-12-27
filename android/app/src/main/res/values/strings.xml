@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bitsports</string>
+    <string name="app_name">GoalPix</string>
     <string name="widget_team_label">Team score</string>
     <string name="widget_fantasy_label">Fantasy</string>
     <string name="widget_fantasy_desc">Your fantasy lists: tonight\'s points, player by player, live.</string>

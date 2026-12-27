@@ -92,7 +92,7 @@ private fun status(ctx: android.content.Context, busy: Boolean): String {
     val last = BitcalSync.lastSync(ctx) ?: return "Not updated yet"
     val mins = (System.currentTimeMillis() - last) / 60_000
     val ago = when { mins < 1 -> "just now"; mins < 60 -> "${mins}m ago"; mins < 48 * 60 -> "${mins / 60}h ago"; else -> "${mins / 1440}d ago" }
-    return "${BitcalSync.count(ctx)} games in the \"bitsports · NHL\" calendar · updated $ago"
+    return "${BitcalSync.count(ctx)} games in the \"GoalPix · NHL\" calendar · updated $ago"
 }
 
 @Composable

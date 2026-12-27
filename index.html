@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BITSPORTS — scores, but chunkier</title>
-<meta name="description" content="bitsports: pick up to 4 teams per sport — any team, any sport — and get their scores and real news in one pixel feed. Part of the 128bit family.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -3 13 12' shape-rendering='crispEdges'%3E%3Crect x='-1' y='-3' width='13' height='12' fill='%23000'/%3E%3Cpath fill='%23fff' d='M6 0h4v1H6zM5 1h6v4H5zM6 5h4v1H6zM0 1h3v1H0zM1 3h3v1H1z'/%3E%3C/svg%3E">
+<title>GoalPix — scores, but chunkier</title>
+<meta name="description" content="GoalPix: pick up to 4 teams per sport — any team, any sport — and get their scores and real news in one pixel feed. Part of the 128bit family.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Crect width='32' height='32' fill='%230B0D12'/%3E%3Cpath fill='%23FFD23F' d='M3 13h4v2h-4zM7 5h2v1h-2zM8 6h2v1h-2zM9 7h2v1h-2zM15 3h2v4h-2zM22 7h2v1h-2zM23 6h2v1h-2zM24 5h2v1h-2zM25 13h4v2h-4z'/%3E%3Cpath fill='%23FF2E3E' d='M9 13h2v4h-2zM9 17h11v3h-11zM10 12h1v1h-1zM10 11h2v1h-2zM11 10h10v1h-10zM13 9h6v1h-6zM13 12h7v5h-7zM14 11h8v1h-8z'/%3E%3Cpath fill='%23FFFFFF' d='M7 20h18v2h-18zM11 12h2v5h-2zM12 11h2v1h-2z'/%3E%3Cpath fill='%23A3142A' d='M20 12h2v1h-2zM20 13h3v7h-3z'/%3E%3Cpath fill='%238FA3B8' d='M8 22h16v2h-16z'/%3E%3Cpath fill='%235B6B80' d='M8 24h16v1h-16z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -38,7 +38,7 @@
   .bar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
   .bar .col{height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}
   .brand{display:flex;align-items:center;gap:12px;text-decoration:none}
-  .brand svg{width:33px;height:21px;display:block}
+  .brand svg{width:33px;height:28px;display:block}
   .brand .word{font-family:var(--pixel);font-size:16px;letter-spacing:1px;line-height:1}
   .bar .date{font-family:var(--pixel);font-size:11px;letter-spacing:1px;color:var(--muted);white-space:nowrap}
 
@@ -217,12 +217,10 @@
 
 <header class="bar">
   <div class="col">
-    <a class="brand" href="./" aria-label="bitsports home">
-      <!-- The mark: a pixel puck in flight. 11×6 grid, crisp at any size. -->
-      <svg viewBox="0 0 11 6" shape-rendering="crispEdges" aria-hidden="true">
-        <path fill="currentColor" style="color:var(--accent)" d="M6 0h4v1H6zM5 1h6v4H5zM6 5h4v1H6zM0 1h3v1H0zM1 3h3v1H1z"/>
-      </svg>
-      <span class="word">BITSPORTS</span>
+    <a class="brand" href="./" aria-label="GoalPix home">
+      <!-- The mark: a pixel goal light, crisp at any size. -->
+      <svg viewBox="3 3 26 22" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFD23F" d="M3 13h4v2h-4zM7 5h2v1h-2zM8 6h2v1h-2zM9 7h2v1h-2zM15 3h2v4h-2zM22 7h2v1h-2zM23 6h2v1h-2zM24 5h2v1h-2zM25 13h4v2h-4z"/><path fill="#FF2E3E" d="M9 13h2v4h-2zM9 17h11v3h-11zM10 12h1v1h-1zM10 11h2v1h-2zM11 10h10v1h-10zM13 9h6v1h-6zM13 12h7v5h-7zM14 11h8v1h-8z"/><path fill="#FFFFFF" d="M7 20h18v2h-18zM11 12h2v5h-2zM12 11h2v1h-2z"/><path fill="#A3142A" d="M20 12h2v1h-2zM20 13h3v7h-3z"/><path fill="#8FA3B8" d="M8 22h16v2h-16z"/><path fill="#5B6B80" d="M8 24h16v1h-16z"/></svg>
+      <span class="word">GOALPIX</span>
     </a>
     <div class="right">
       <span class="date" id="today-date"></span>
@@ -292,7 +290,7 @@
 
 <footer>
   <div class="col">
-    <div class="big">BITSPORTS</div>
+    <div class="big">GOALPIX</div>
     <div class="row">
       <div class="fam">Part of the 128bit family: 128bitfantasy · bitlauncher · bitmessenger · bitcall · 128bitfit · 128bitplay · 128bittrip · 128bitgold · 128bitmusic · 128bittracker · 128bitlife</div>
       <div>Your teams stay on this device. Nothing is synced.<br>© 2026 128bit</div>

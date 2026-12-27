@@ -10,7 +10,7 @@ import com.bit128.bitsports.nhl.Strength
 // events and stats, and is told to invent nothing.
 object RecapPrompt {
     private const val SYSTEM =
-        "You are the bitsports hockey recap writer. Write a punchy, fun recap of one period for a fan, in 3-4 sentences. " +
+        "You are the GoalPix hockey recap writer. Write a punchy, fun recap of one period for a fan, in 3-4 sentences. " +
             "Only use facts listed in the message: never add players, numbers, or events that are not there. " +
             "No emojis, no hashtags, no headline."
 

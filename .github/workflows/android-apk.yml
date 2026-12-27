@@ -54,12 +54,12 @@ jobs:
           ./gradlew testDebugUnitTest assembleRelease --console=plain
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          cp app/build/outputs/apk/release/app-release.apk "bitsports-v${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "goalpix-v${VERSION}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bitsports-apk
-          path: android/bitsports-v*.apk
+          name: goalpix-apk
+          path: android/goalpix-v*.apk
           if-no-files-found: error
 
       # Every new versionName gets a Release with the APK attached, from whichever branch built it
@@ -81,7 +81,7 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.VERSION) }}
           target_commitish: ${{ github.sha }}
-          name: bitsports ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.VERSION) }}
+          name: GoalPix ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.VERSION) }}
           make_latest: true
-          files: android/bitsports-v*.apk
+          files: android/goalpix-v*.apk
           body_path: RELEASE_NOTES.md

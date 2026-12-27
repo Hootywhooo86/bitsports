@@ -354,7 +354,7 @@ object Widgets {
         val v = RemoteViews(context.packageName, R.layout.widget_team_led)
         v.setOnClickPendingIntent(android.R.id.background, open(context, g ?: next))
         val accent = PrefsStore(context).load().accent.toInt()
-        val frames = if (team == null) listOf(com.bit128.bitsports.messageBoard("BITSPORTS", "ADD A TEAM", "IN THE APP", accent))
+        val frames = if (team == null) listOf(com.bit128.bitsports.messageBoard("GOALPIX", "ADD A TEAM", "IN THE APP", accent))
         else {
             val last = g?.let { details[it.id] }?.let { GameAnalysis.goals(it).lastOrNull() }
             val share = g?.let { odds[it.id] }?.takeIf { PrefsStore(context).load().showOdds }?.let { OddsHistory.share(it) }
@@ -457,7 +457,7 @@ object Widgets {
         val v = RemoteViews(context.packageName, R.layout.widget_team_row)
         v.setOnClickPendingIntent(android.R.id.background, open(context, g))
         crest(v, R.id.crest_c1, R.id.crest_c2, team)
-        v.setTextViewText(R.id.team, team ?: "BITSPORTS")
+        v.setTextViewText(R.id.team, team ?: "GOALPIX")
         v.setTextColor(R.id.status, MUTED)
         when {
             team == null -> { v.setTextViewText(R.id.score_line, "Add a team"); v.setTextViewText(R.id.status, "") }
@@ -540,7 +540,7 @@ object Widgets {
             }
             g == null -> {
                 v.setTextViewText(R.id.score, if (team == null) "ADD A TEAM" else "UP NEXT")
-                v.setTextViewText(R.id.status, if (team == null) "Follow an NHL team in bitsports" else "Looking up the next game")
+                v.setTextViewText(R.id.status, if (team == null) "Follow an NHL team in GoalPix" else "Looking up the next game")
                 v.setTextColor(R.id.status, MUTED)
                 v.setTextViewText(R.id.shots, "")
             }

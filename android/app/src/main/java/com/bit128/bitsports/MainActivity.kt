@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
 
     private fun teamsFrom(intent: Intent?): List<String>? {
         val uri = intent?.data ?: return null
-        if (uri.scheme != "bitsports" || uri.host != "game") return null
+        if ((uri.scheme != "goalpix" && uri.scheme != "bitsports") || uri.host != "game") return null
         return listOfNotNull(uri.getQueryParameter("away"), uri.getQueryParameter("home"))
             .map { it.trim() }.filter { it.length >= 2 }.ifEmpty { null }
     }
@@ -398,6 +398,8 @@ private fun Modifier.bezel(): Modifier = this.drawBehind {
     drawRect(BezelShade, Offset(0f, size.height - px), Size(size.width, px))
 }
 
+private const val GOAL_FLASHES = 20
+
 @Composable
 fun TopBar(vm: BitsportsViewModel) {
     val accent = Color(LocalUi.current.accent)
@@ -406,9 +408,18 @@ fun TopBar(vm: BitsportsViewModel) {
         Modifier.fillMaxWidth().height(62.dp).bezel().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PuckMark(accent)
+        // The lamp keeps flashing for a few seconds after your team's goal.
+        var scored by remember { mutableStateOf(false) }
+        var rays by remember { mutableStateOf(true) }
+        LaunchedEffect(vm.goalMoment) {
+            if (vm.goalMoment != null) { scored = true; return@LaunchedEffect }
+            if (!scored) return@LaunchedEffect
+            scored = false
+            try { repeat(GOAL_FLASHES) { rays = !rays; delay(300) } } finally { rays = true }
+        }
+        GoalLightMark(rays)
         Spacer(Modifier.width(12.dp))
-        Text("BITSPORTS", color = TextInk, fontFamily = Pixel, fontSize = 16.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+        Text("GOALPIX", color = TextInk, fontFamily = Pixel, fontSize = 16.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
         val live = vm.games.count { it.state.isLive } + vm.espnGames.values.flatten().count { it.isLive }
         if (live > 0) {
             Row(

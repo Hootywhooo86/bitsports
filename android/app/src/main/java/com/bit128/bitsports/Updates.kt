@@ -79,7 +79,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("bitsports ${u.version} is out · tap to download", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("GoalPix ${u.version} is out · tap to download", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text("×", color = Color.Black, fontSize = 18.sp, modifier = Modifier.clickable { update = null }.padding(start = 12.dp))
     }
 }

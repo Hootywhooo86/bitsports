@@ -29,7 +29,9 @@ import java.time.Instant
  */
 object BitcalSync {
     private const val THROTTLE_MS = 6 * 3600_000L
-    private const val CALENDAR_NAME = "bitsports · NHL"
+    private const val CALENDAR_NAME = "GoalPix · NHL"
+    /** The calendar's name before the app was called GoalPix. */
+    private const val OLD_CALENDAR_NAME = "bitsports · NHL"
     private const val CALENDAR_COLOR = "#fc4c02"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -91,7 +93,7 @@ object BitcalSync {
         val seasons = LinkedHashMap<String, List<ScheduleGame>>()
         for (abbrev in AlertScheduler.followedAbbrevs(context)) seasons[abbrev] = source.season(abbrev)
         val entries = GameCalendar.plan(seasons, PrefsStore(context).load().radioUrl.ifBlank { null })
-        val cal = findCalendar(token) ?: createCalendar(token)
+        val cal = findCalendar(token)?.also { runCatching { renameOld(token, it) } } ?: createCalendar(token)
         val before = prefs(context).getStringSet("games", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
         val now = entries.map { it.gameId }.toSet()
         revive(token, cal, now - before)
@@ -109,6 +111,12 @@ object BitcalSync {
             p.substringBefore('=') + "=" + URLEncoder.encode(p.substringAfter('='), "UTF-8")
         }, null, token)
         return JSONArray(body).optJSONObject(0)?.optString("id")?.ifBlank { null }
+    }
+
+    /** Only if it still has the old default name, so a name you gave it stays. */
+    private suspend fun renameOld(token: String, cal: String) {
+        Account128.request("PATCH", "${Account128.URL_BASE}/rest/v1/bitcal_calendars?id=eq.$cal&name=eq." + URLEncoder.encode(OLD_CALENDAR_NAME, "UTF-8"),
+            JSONObject().put("name", CALENDAR_NAME).toString(), token)
     }
 
     private suspend fun createCalendar(token: String): String {

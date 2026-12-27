@@ -42,7 +42,7 @@ object GameCalendar {
         val description = listOfNotNull(
             s.tv.takeIf { it.isNotEmpty() }?.let { "TV: ${it.joinToString(", ")}" },
             if (radio.official || !customRadio.isNullOrBlank()) "Radio: ${radio.name} · ${radio.url}" else null,
-            "Live scores, alerts and the full game in bitsports.",
+            "Live scores, alerts and the full game in GoalPix.",
         ).joinToString("\n")
         val start = g.startUtc.toEpochMilli()
         return Entry(g.id, title, description, s.venue, start, start + LENGTH_MS)

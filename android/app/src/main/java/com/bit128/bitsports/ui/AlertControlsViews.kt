@@ -55,7 +55,7 @@ fun AlertControlsSection() {
             ToggleRow("Live Update for your games", c.liveUpdates) { set(c.copy(liveUpdates = it)) }
             if (LiveUpdate.supported && c.liveUpdates && !LiveUpdate.canPromote(ctx)) {
                 Spacer(Modifier.height(6.dp))
-                PixelButton("Allow Live Updates for bitsports", { runCatching { ctx.startActivity(LiveUpdate.settingsIntent(ctx)) } }, modifier = Modifier.fillMaxWidth())
+                PixelButton("Allow Live Updates for GoalPix", { runCatching { ctx.startActivity(LiveUpdate.settingsIntent(ctx)) } }, modifier = Modifier.fillMaxWidth())
             }
         }
     }

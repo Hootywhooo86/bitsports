@@ -39,13 +39,13 @@ class ScoreTileService : TileService() {
                 done.set(tile(line))
             }
             done.addCancellationListener({ job.cancel() }, Runnable::run)
-            "bitsports score tile"
+            "GoalPix score tile"
         }
 
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         CallbackToFutureAdapter.getFuture { done ->
             done.set(ResourceBuilders.Resources.Builder().setVersion(RESOURCES).build())
-            "bitsports tile resources"
+            "GoalPix tile resources"
         }
 
     override fun onDestroy() {
@@ -75,7 +75,7 @@ class ScoreTileService : TileService() {
             .build()
         val column = LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(text(if (line.live) "● LIVE" else "BITSPORTS", 12f, if (line.live) LIVE_RED else MUTED, bold = true))
+            .addContent(text(if (line.live) "● LIVE" else "GOALPIX", 12f, if (line.live) LIVE_RED else MUTED, bold = true))
             .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(6f)).build())
             .addContent(text(line.score, 22f, INK, bold = true))
             .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(4f)).build())

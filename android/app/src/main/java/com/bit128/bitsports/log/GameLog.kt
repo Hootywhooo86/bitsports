@@ -150,7 +150,7 @@ object LogMath {
 
     /** A few plain lines to send a friend. */
     fun shareText(s: LogStats): String = listOfNotNull(
-        "My game log on bitsports",
+        "My game log on GoalPix",
         "${s.games} ${if (s.games == 1) "game" else "games"}, ${s.there} in person",
         s.takeIf { it.decided > 0 }?.let { "My team is ${it.record} with me watching" },
         s.takeIf { it.goals > 0 }?.let { "${it.goals} goals seen" },

@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status-bar icon: the bitsports pixel puck, white on transparent. -->
+<!-- Status-bar icon: the GoalPix goal light, white on transparent. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group android:translateX="1" android:translateY="6" android:scaleX="2" android:scaleY="2">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M6,0h4v1H6zM5,1h6v4H5zM6,5h4v1H6zM0,1h3v1H0zM1,3h3v1H1z" />
+    <group android:translateX="0" android:translateY="1" android:scaleX="2" android:scaleY="2">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M0,6h1v1h-1zM1,1h1v1h-1zM2,2h1v1h-1zM2,9h8v2h-8zM3,5h1v2h-1zM3,4h2v1h-2zM3,7h6v1h-6zM4,3h4v1h-4zM5,5h4v2h-4zM6,0h1v2h-1zM6,4h3v1h-3zM9,2h1v1h-1zM10,1h1v1h-1zM11,6h1v1h-1z" />
     </group>
 </vector>

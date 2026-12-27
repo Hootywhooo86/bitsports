@@ -110,7 +110,7 @@ object AlertNotifier {
 
     private fun post(context: Context, id: Int, n: Notification) {
         if (!canPost(context)) {
-            AlertLog(context).failed("Blocked: notifications are off for bitsports", null)
+            AlertLog(context).failed("Blocked: notifications are off for GoalPix", null)
             return
         }
         try {

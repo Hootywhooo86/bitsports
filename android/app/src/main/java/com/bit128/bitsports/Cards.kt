@@ -279,7 +279,7 @@ fun NewsRow(item: NewsItem) {
 fun Footer() {
     PixelRule()
     Spacer(Modifier.height(32.dp))
-    Text("BITSPORTS", color = TextInk, style = Type.Display, letterSpacing = 2.sp)
+    Text("GOALPIX", color = TextInk, style = Type.Display, letterSpacing = 2.sp)
     Spacer(Modifier.height(16.dp))
     Text(
         "Part of the 128bit family. Your teams stay on this device. NHL from the NHL's public feed; other leagues from ESPN's.", style = Type.BodySmall,

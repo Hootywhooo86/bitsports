@@ -161,12 +161,12 @@ private fun WatchSheet(
             Text("Free first. Services need their own account.", color = Muted, style = Type.BodySmall)
             Spacer(Modifier.height(12.dp))
             // The floating scoreboard rides on top of whatever you pick.
-            ToggleRow("Float the bitsports scoreboard over it", float) { on ->
+            ToggleRow("Float the GoalPix scoreboard over it", float) { on ->
                 if (on && !OverlayService.allowed(ctx)) ctx.startActivity(OverlayService.permissionIntent(ctx))
                 float = on
             }
             if (float && !OverlayService.allowed(ctx)) {
-                Text("Allow bitsports to display over other apps, then come back.", color = Warn, style = Type.Caption)
+                Text("Allow GoalPix to display over other apps, then come back.", color = Warn, style = Type.Caption)
             }
             Spacer(Modifier.height(8.dp))
             PixelRule()

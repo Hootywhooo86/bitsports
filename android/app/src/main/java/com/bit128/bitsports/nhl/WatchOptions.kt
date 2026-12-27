@@ -65,12 +65,12 @@ object WatchOptions {
         // One entry per service per country (SN, SN1 and SNW are all Sportsnet+).
         val streams = out.distinctBy { Triple(it.name, it.country, it.url) }
         val extras = buildList {
-            if (radio != null && radio.stream != null && !game.state.isOver) add(Option("${radio.name} radio", "The live call, in bitsports", radio.stream, true, Kind.RADIO))
-            if (hasClips) add(Option("Goal clips", "Every goal so far, with the bitsports overlays", null, true, Kind.CLIPS))
+            if (radio != null && radio.stream != null && !game.state.isOver) add(Option("${radio.name} radio", "The live call, in GoalPix", radio.stream, true, Kind.RADIO))
+            if (hasClips) add(Option("Goal clips", "Every goal so far, with the GoalPix overlays", null, true, Kind.CLIPS))
             // 128bitPlay (same family): its Sports tab, searched for this game, lists the streams
             // your Play addons have for it, and puts a bitsports scorebug over the video.
             if (!game.state.isOver) add(Option(
-                "128bitPlay", "Streams from your Play addons, with the bitsports scorebug",
+                "128bitPlay", "Streams from your Play addons, with the GoalPix scorebug",
                 playLink("${teamName(game.away.abbrev)} ${teamName(game.home.abbrev)}"), true, Kind.STREAM,
             ))
             add(Option("NHL GameCenter", "Highlights and condensed game, free on NHL.com", "https://www.nhl.com/gamecenter/${game.id}", true, Kind.WEB))

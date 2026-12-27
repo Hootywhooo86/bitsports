@@ -156,7 +156,7 @@ fun ChancesCard(g: Game, d: GameDetail, x: GameExtras?) {
                 stat(k)?.let { row(l, it.away, it.home, if (k == "Penalty min") 0 else cmp(it.away.toDoubleOrNull() ?: 0.0, it.home.toDoubleOrNull() ?: 0.0)) }
             }
             Spacer(Modifier.height(6.dp))
-            Text("Expected goals: bitsports' model from this season's NHL shots (distance, angle, shot type, strength).", style = Type.Caption, color = Dim)
+            Text("Expected goals: GoalPix's model from this season's NHL shots (distance, angle, shot type, strength).", style = Type.Caption, color = Dim)
         }
     }
 }

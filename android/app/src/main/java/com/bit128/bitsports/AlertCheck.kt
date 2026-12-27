@@ -68,7 +68,7 @@ fun AlertCheck(vm: BitsportsViewModel) {
             }
             Spacer(Modifier.height(10.dp))
             Check(s.team, "NHL team followed", s.teamText)
-            Check(s.notifications, "Notifications allowed", if (s.notifications) "bitsports can post alerts" else "Android is blocking every bitsports alert", "Allow") {
+            Check(s.notifications, "Notifications allowed", if (s.notifications) "GoalPix can post alerts" else "Android is blocking every GoalPix alert", "Allow") {
                 if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
             }
@@ -81,7 +81,7 @@ fun AlertCheck(vm: BitsportsViewModel) {
             Check(s.exact, "Alarms allowed", if (s.exact) "Watching starts on time, app closed" else "Watching can't start by itself before puck drop", "Allow") {
                 if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)))
             }
-            Check(s.notRestricted, "Background allowed", if (s.notRestricted) "Android lets bitsports run during games" else "Battery is set to Restricted, so Android stops game watching", "Fix") {
+            Check(s.notRestricted, "Background allowed", if (s.notRestricted) "Android lets GoalPix run during games" else "Battery is set to Restricted, so Android stops game watching", "Fix") {
                 ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
             }
             Check(s.unoptimised, "Battery: unrestricted", if (s.unoptimised) "Alarms and checks won't be delayed" else "Recommended: battery saving can delay game checks", "Allow", required = false) {

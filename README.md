@@ -1,4 +1,8 @@
-# bitsports
+# GoalPix
+
+> Formerly **bitsports**. The repo, the package id (`com.bit128.bitsports`), saved-data keys and the
+> `bitsports://` link keep the old name on purpose, so updates install over existing copies and
+> nothing is lost. `goalpix://` works too.
 
 Scores, but chunkier. The 128bit family's pixel sports app: live scores,
 standings and game-day quests for the teams you actually care about —

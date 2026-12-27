@@ -158,17 +158,49 @@ internal fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnS
     )
 }
 
-/** The bitsports mark: a pixel puck in flight, on the same 11x6 grid as index.html. */
+private val GOAL_LIGHT = arrayOf(
+    "............yy............",
+    "............yy............",
+    "....yy......yy.......yy...",
+    ".....yy.....yy......yy....",
+    "......yy...........yy.....",
+    "..........................",
+    "..........rrrrrr..........",
+    "........rrrrrrrrrr........",
+    ".......rrwwrrrrrrrr.......",
+    ".......rwwrrrrrrrdd.......",
+    "yyyy..rrwwrrrrrrrddd..yyyy",
+    "yyyy..rrwwrrrrrrrddd..yyyy",
+    "......rrwwrrrrrrrddd......",
+    "......rrwwrrrrrrrddd......",
+    "......rrrrrrrrrrrddd......",
+    "......rrrrrrrrrrrddd......",
+    "......rrrrrrrrrrrddd......",
+    "....wwwwwwwwwwwwwwwwww....",
+    "....wwwwwwwwwwwwwwwwww....",
+    ".....gggggggggggggggg.....",
+    ".....gggggggggggggggg.....",
+    ".....kkkkkkkkkkkkkkkk.....",
+)
+
+/** The GoalPix mark: a pixel goal light. [rays] off leaves just the lamp, for flashing. */
 @Composable
-internal fun PuckMark(color: Color, cell: Dp = 3.dp) {
-    val cells = listOf(
-        intArrayOf(6, 0, 4, 1), intArrayOf(5, 1, 6, 4), intArrayOf(6, 5, 4, 1),
-        intArrayOf(0, 1, 3, 1), intArrayOf(1, 3, 3, 1),
-    )
-    Canvas(Modifier.size(cell * 11, cell * 6)) {
+internal fun GoalLightMark(rays: Boolean = true, cell: Dp = 1.2.dp) {
+    Canvas(Modifier.size(cell * GOAL_LIGHT[0].length, cell * GOAL_LIGHT.size)) {
         val c = cell.toPx().roundToInt().coerceAtLeast(1).toFloat()
-        cells.forEach { (x, y, w, h) ->
-            drawRect(color, topLeft = Offset(x * c, y * c), size = Size(w * c, h * c))
+        GOAL_LIGHT.forEachIndexed { y, row ->
+            row.forEachIndexed { x, ch ->
+                val color = when (ch) {
+                    'y' -> Color(0xFFFFD23F).takeIf { rays }
+                    'r' -> Color(0xFFFF2E3E)
+                    'd' -> Color(0xFFA3142A)
+                    'w' -> Color.White
+                    'g' -> Color(0xFF8FA3B8)
+                    'k' -> Color(0xFF5B6B80)
+                    else -> null
+                }
+                if (color != null) drawRect(color, topLeft = Offset(x * c, y * c), size = Size(c, c))
+            }
         }
     }
 }

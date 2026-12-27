@@ -53,6 +53,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bitsports" android:host="game" />
+                <data android:scheme="goalpix" android:host="game" />
             </intent-filter>
         </activity>
 

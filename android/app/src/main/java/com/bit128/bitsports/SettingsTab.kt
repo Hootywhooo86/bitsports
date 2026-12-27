@@ -129,7 +129,7 @@ fun SettingsTab(vm: BitsportsViewModel) {
                     ToggleRow("Puck tink on taps", ui.tapSounds) { vm.updateUi(ui.copy(tapSounds = it)) }
                     PixelButton("Preview", { vm.previewGoal() }, icon = "play", modifier = Modifier.fillMaxWidth())
                 }
-                Option("Radio", "Listen live on the game screen and the mini scoreboard plays your team's radio call right in bitsports. Oilers: 880 CHED. Other teams: paste your station's stream link here (it plays in the app) or its listen-live page (opens in the browser); otherwise a TuneIn search.") {
+                Option("Radio", "Listen live on the game screen and the mini scoreboard plays your team's radio call right in GoalPix. Oilers: 880 CHED. Other teams: paste your station's stream link here (it plays in the app) or its listen-live page (opens in the browser); otherwise a TuneIn search.") {
                     var link by remember(ui.radioUrl) { mutableStateOf(ui.radioUrl) }
                     PixelTextField(
                         value = link, onValueChange = { link = it; vm.updateUi(ui.copy(radioUrl = it.trim())) },
@@ -369,8 +369,8 @@ private fun TestAlertButton(vm: BitsportsViewModel) {
         "Send a test alert",
         {
             val sent = AlertNotifier.test(ctx, vm.ui, vm.followedAbbrevs().firstOrNull())
-            note = if (sent) "Sent. If nothing showed up, check bitsports in your phone's notification settings."
-            else "Notifications are off for bitsports. Tap Allow above."
+            note = if (sent) "Sent. If nothing showed up, check GoalPix in your phone's notification settings."
+            else "Notifications are off for GoalPix. Tap Allow above."
         },
         modifier = Modifier.fillMaxWidth(),
     )

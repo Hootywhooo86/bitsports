@@ -149,10 +149,10 @@ object AlertScheduler {
 
     /** One honest sentence when alerts can't work as promised, or null when all is well. */
     fun problem(context: Context): String? = when {
-        !AlertNotifier.canPost(context) -> "Allow notifications so bitsports can tell you about goals."
+        !AlertNotifier.canPost(context) -> "Allow notifications so GoalPix can tell you about goals."
         !canExact(context) -> "Allow alarms & reminders so live game alerts can start on time."
         Build.VERSION.SDK_INT >= 28 && context.getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted ->
-            "bitsports' battery is set to Restricted, so Android stops it watching games."
+            "GoalPix's battery is set to Restricted, so Android stops it watching games."
         !goalsChannelOn(context) -> "Goal alerts are switched off in Android's notification settings."
         else -> null
     }

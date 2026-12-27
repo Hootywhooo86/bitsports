@@ -82,7 +82,7 @@ object FamilyAi {
         "ai_off" -> "Turn on AI in bitcall to get recaps."
         "no_model" -> "Download a model in bitcall to get recaps."
         "in_call" -> "bitcall is on a call, so the recap was skipped."
-        "not_family" -> "bitcall and bitsports need matching 128bit builds for recaps."
+        "not_family" -> "bitcall and GoalPix need matching 128bit builds for recaps."
         "timeout" -> "bitcall took too long to write the recap."
         else -> "bitcall couldn't write a recap this time."
     }
