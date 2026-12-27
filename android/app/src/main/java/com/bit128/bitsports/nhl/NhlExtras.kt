@@ -18,7 +18,12 @@ data class GameExtras(
     val home: TeamExtras = TeamExtras(),
     val seriesAwayWins: Int? = null,
     val seriesHomeWins: Int? = null,
+    /** Each team's best over the whole season. */
     val leaders: List<LeaderPair> = emptyList(),
+    /** Each team's best lately, which is what the NHL's own comparison holds: see [formLabel]. */
+    val form: List<LeaderPair> = emptyList(),
+    /** What [form] covers, e.g. "Last 5 games". */
+    val formLabel: String? = null,
     /** Tonight's team stats once the game is on; season stats before it. */
     val gameStats: List<StatPair> = emptyList(),
     val seasonStats: List<StatPair> = emptyList(),
@@ -86,6 +91,7 @@ object NhlExtrasParser {
         val matchup = l?.optJSONObject("matchup")
         val seasonSkaters = matchup?.optJSONObject("skaterSeasonStats")?.optJSONArray("skaters").objects()
             .map { it to seasonSkater(it) }
+        val comparison = matchup?.optJSONObject("skaterComparison")
         fun team(side: String, id: Int?): TeamExtras {
             val last10 = r?.optJSONObject("last10Record")?.optJSONObject(side)
             val info = r?.optJSONObject("gameInfo")?.optJSONObject(side)
@@ -118,7 +124,12 @@ object NhlExtrasParser {
             home = team("homeTeam", homeId),
             seriesAwayWins = wins?.optInt("awayTeamWins"),
             seriesHomeWins = wins?.optInt("homeTeamWins"),
-            leaders = matchup?.optJSONObject("skaterComparison")?.optJSONArray("leaders").objects().mapNotNull(::leader),
+            leaders = seasonLeaders(
+                seasonSkaters.filter { (o, _) -> o.optInt("teamId") == awayId }.map { it.second },
+                seasonSkaters.filter { (o, _) -> o.optInt("teamId") == homeId }.map { it.second },
+            ),
+            form = comparison?.optJSONArray("leaders").objects().mapNotNull(::leader),
+            formLabel = comparison?.optString("contextLabel")?.ifBlank { null }?.let(::contextLabel),
             gameStats = r?.optJSONArray("teamGameStats").objects().mapNotNull(::gameStat),
             seasonStats = seasonStats(r?.optJSONObject("teamSeasonStats")),
             officials = officials,
@@ -196,6 +207,18 @@ object NhlExtrasParser {
         gaa = o.optDouble("gaa", 0.0),
         svPct = o.optDouble("savePctg", 0.0),
     )
+
+    /** "last_5_games" reads as "Last 5 games". */
+    private fun contextLabel(raw: String) = raw.replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+    /** The season's top man on each team for points, goals and assists. On a tie, fewer games played wins. */
+    private fun seasonLeaders(away: List<Skater>, home: List<Skater>): List<LeaderPair> =
+        listOf<Pair<String, (Skater) -> Int>>("Points" to { it.points }, "Goals" to { it.goals }, "Assists" to { it.assists }).mapNotNull { (label, stat) ->
+            val best = compareBy<Skater> { stat(it) }.thenByDescending { it.gamesPlayed ?: 0 }
+            val a = away.maxWithOrNull(best) ?: return@mapNotNull null
+            val h = home.maxWithOrNull(best) ?: return@mapNotNull null
+            if (stat(a) == 0 && stat(h) == 0) null else LeaderPair(label, a.name, "${stat(a)}", h.name, "${stat(h)}")
+        }
 
     private fun leader(o: JSONObject): LeaderPair? {
         val a = o.optJSONObject("awayLeader") ?: return null

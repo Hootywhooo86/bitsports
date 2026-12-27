@@ -39,6 +39,7 @@ import com.bit128.bitsports.ui.PixelClock
 import com.bit128.bitsports.ui.Sfx
 import com.bit128.bitsports.ui.rememberFeel
 import com.bit128.bitsports.ui.rememberReducedMotion
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable

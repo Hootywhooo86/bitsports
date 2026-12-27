@@ -30,6 +30,7 @@ import com.bit128.bitsports.nhl.GameAnalysis
 import com.bit128.bitsports.nhl.GameDetail
 import com.bit128.bitsports.nhl.GameExtras
 import com.bit128.bitsports.nhl.GoalEvent
+import com.bit128.bitsports.nhl.LeaderPair
 import com.bit128.bitsports.nhl.NhlTeams
 import com.bit128.bitsports.nhl.OnIce
 import com.bit128.bitsports.nhl.PlayText
@@ -235,6 +236,27 @@ private fun OnIceSection(g: Game, x: GameExtras) {
     }
 }
 
+/** One row per stat: the away team's man on the left, the home team's on the right. */
+@Composable
+private fun LeaderRows(rows: List<LeaderPair>) {
+    CardBox {
+        rows.forEachIndexed { i, l ->
+            if (i > 0) PixelRule()
+            Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(l.awayName, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(l.awayValue, style = Type.Score, color = Muted, fontSize = 18.sp)
+                }
+                Label(l.label.uppercase())
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text(l.homeName, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(l.homeValue, style = Type.Score, color = Muted, fontSize = 18.sp)
+                }
+            }
+        }
+    }
+}
+
 /** Before puck drop: the tale of the tape. */
 @Composable
 private fun Matchup(g: Game, x: GameExtras?) {
@@ -271,23 +293,13 @@ private fun Matchup(g: Game, x: GameExtras?) {
     }
     if (x.leaders.isNotEmpty()) {
         Spacer(Modifier.height(24.dp))
-        SectionHead("PLAYERS TO WATCH", "Season")
-        CardBox {
-            x.leaders.forEachIndexed { i, l ->
-                if (i > 0) PixelRule()
-                Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(l.awayName, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(l.awayValue, style = Type.Score, color = Muted, fontSize = 18.sp)
-                    }
-                    Label(l.label.uppercase())
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text(l.homeName, style = Type.Body, color = TextInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(l.homeValue, style = Type.Score, color = Muted, fontSize = 18.sp)
-                    }
-                }
-            }
-        }
+        SectionHead("SEASON LEADERS", "Full season")
+        LeaderRows(x.leaders)
+    }
+    if (x.form.isNotEmpty()) {
+        Spacer(Modifier.height(24.dp))
+        SectionHead("HOT LATELY", x.formLabel ?: "Recent games")
+        LeaderRows(x.form)
     }
     val goalies = x.away.goalieSeason.firstOrNull() to x.home.goalieSeason.firstOrNull()
     if (goalies.first != null || goalies.second != null) {

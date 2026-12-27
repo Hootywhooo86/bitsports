@@ -5,6 +5,7 @@
 - **New name and logo:** a pixel goal light, on the app icon, notifications, watch app and web page. It works with Android's themed icons too.
 - **The light flashes:** when your team scores, the goal light at the top of the app keeps flashing after the goal animation.
 - **It's an update, not a new app:** it installs over bitsports, so your teams, settings, widgets and Game Log stay. Links from 128bitPlay still work.
+- **Fixed: wrong points, goals and assists before a game.** "Players to watch" said "Season" but showed only the last 5 games. Season leaders now show full-season numbers, and the last 5 games have their own "Hot lately" list.
 - **Bitcal:** your "bitsports · NHL" calendar is renamed "GoalPix · NHL" at the next update, unless you gave it your own name.
 
 ## bitsports 0.19.0 — the Game Log

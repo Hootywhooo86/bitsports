@@ -44,9 +44,18 @@ class NhlExtrasParserTest {
         assertEquals("W", x.away.recent.last()) // oldest first: CAR last beat VAN, matching its W1 streak
         assertEquals("W1", x.away.streak)
         assertEquals("C. McDavid", x.home.seasonSkaters.first().name)
-        assertEquals("Points", x.leaders.first().label)
-        assertEquals("A. Svechnikov", x.leaders.first().awayName)
-        assertEquals("5", x.leaders.first().awayValue)
+        // The NHL's own comparison is the last five games only, so it must not pass as the season.
+        assertEquals("Last 5 games", x.formLabel)
+        assertEquals("A. Svechnikov", x.form.first().awayName)
+        assertEquals("5", x.form.first().awayValue)
+        assertEquals(
+            listOf(
+                LeaderPair("Points", "S. Aho", "14", "C. McDavid", "26"),
+                LeaderPair("Goals", "M. Jankowski", "6", "L. Draisaitl", "8"),
+                LeaderPair("Assists", "J. Blake", "10", "C. McDavid", "20"),
+            ),
+            x.leaders,
+        )
         assertEquals(5, x.seasonStats.size)
         assertEquals("31.0%", x.seasonStats.first { it.label == "Power play" }.home)
         assertEquals("Mike Babcock", x.home.coach)
