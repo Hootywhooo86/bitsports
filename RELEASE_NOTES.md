@@ -1,3 +1,15 @@
+## GoalPix 0.21.0 — all-new hockey art
+
+**Every picture in the app has been redrawn in detailed pixel art**, all of it original: shaded sweaters, real poses, a full building. Players wear your team's colours.
+
+- **Home and game pages have a rink under the scoreboard,** and it follows the game: laps under the spotlights before it, a rush and a shot while it's on, an extra skater on a power play, a goalie racing off when he's pulled, the ice machine between periods, and the winners celebrating after.
+- **Big saves, hits and fights are acted out on that ice** when they happen in the game you have open. Fights are new.
+- **New goal animations:** the goal light sweeps the crowd, your scorer leaps out of a burst of team colours, a slapshot cracks the glass, the goalie drops too late. Hat tricks, power-play goals, empty-netters and milestones have their own scenes.
+- **New final horn:** the winners on the ice, a goalie in the spotlight for a shutout, and the trophy rising if it's for the Cup.
+- **Redrawn everywhere else too:** the goal light logo and app icon (phone and watch), team sweaters, tab icons, the loading skater, the Final on the playoff bracket, goal notifications and widget message boards.
+- **See them all** in Settings, Animations.
+- Scores and names stay on plain dark boards. With reduced motion turned on, the new rink scenes hold still.
+
 ## GoalPix 0.20.0 — a new name and a goal light
 
 **bitsports is now GoalPix.** Same app, same 128bit family.

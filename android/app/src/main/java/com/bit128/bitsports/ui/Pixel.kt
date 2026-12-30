@@ -332,29 +332,14 @@ fun PixelIcon(name: String, color: Color, size: Dp = 18.dp) {
 
 // ---------- team marks ----------
 
-private val JERSEY = arrayOf(
-    "..aa....aa..",
-    ".aaaabbaaaa.",
-    "aaaaabbaaaaa",
-    "aaaaaaaaaaaa",
-    "bbaaaaaaaabb",
-    "aaaaaaaaaaaa",
-    "..aaaaaaaa..",
-    "..aaaaaaaa..",
-    "..bbbbbbbb..",
-    "..aaaaaaaa..",
-    "..aaaaaaaa..",
-    "..aaaaaaaa..",
-)
-
-/** A 12x12 pixel jersey in the team's two colours: the big team mark. */
+/** A shaded hockey sweater in the team's two colours: the big team mark. */
 @Composable
 fun PixelJersey(c1: Color, c2: Color, size: Dp) {
-    Canvas(Modifier.size(size)) {
-        val cell = this.size.width / 12
-        drawJersey(c1, c2, 0f, 0f, cell)
-    }
+    val kit = remember(c1, c2) { Art.kit(clothColor(c1).toArgb(), clothColor(c2).toArgb()) }
+    ArtIcon(JERSEYS, kit, size)
 }
+/** The same sweater drawn at five sizes, so one fits any screen at whole pixels. */
+private val JERSEYS = listOf("s52", "s44", "s37", "s29", "s20")
 
 /**
  * A team colour that shows on the black ground. Navy is brightened but stays navy (Oilers, Canucks,
@@ -366,16 +351,6 @@ fun clothColor(c: Color): Color {
     if (top - minOf(c.red, c.green, c.blue) < 0.08f) return Color(0xFF2A2A2A)
     val k = 0.52f / top
     return Color(c.red * k, c.green * k, c.blue * k)
-}
-
-fun DrawScope.drawJersey(c1: Color, c2: Color, x: Float, y: Float, cell: Float) {
-    val body = clothColor(c1)
-    JERSEY.forEachIndexed { row, line ->
-        line.forEachIndexed { col, ch ->
-            val c = when (ch) { 'a' -> body; 'b' -> c2; else -> null }
-            if (c != null) drawRect(c, Offset(x + col * cell, y + row * cell), Size(cell + 0.5f, cell + 0.5f))
-        }
-    }
 }
 
 // ---------- data bits ----------

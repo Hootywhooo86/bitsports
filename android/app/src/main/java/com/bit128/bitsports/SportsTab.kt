@@ -100,7 +100,10 @@ private fun NhlScores(vm: BitsportsViewModel) {
         games.isEmpty() && vm.gamesError != null -> CardBox {
             ErrorLine("Scores show here once the NHL feed answers.") { vm.refreshGames() }
         }
-        games.isEmpty() -> CardBox { InfoLine("No NHL games today.") }
+        games.isEmpty() -> CardBox {
+            Box(Modifier.padding(10.dp)) { com.bit128.bitsports.ui.EmptyArt(LocalUi.current.accent.toInt()) }
+            InfoLine("No NHL games today.")
+        }
         else -> {
             val followed = vm.followedAbbrevs()
             games.forEach { g ->

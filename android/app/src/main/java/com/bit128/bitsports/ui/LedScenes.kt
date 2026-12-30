@@ -62,12 +62,13 @@ object LedScenes {
         val c = team(g.teamAbbrev)
         val led = TeamInk.of(g.teamAbbrev)
         fun lamp(on: Boolean): LedGrid = board().apply {
-            // The goal light: a red dome with a bright core, and its glow either side.
-            val col = if (on) LAMP else LAMP_OFF
-            fill(56, 1, 16, 2, col); fill(54, 3, 20, 6, col)
-            if (on) { fill(60, 4, 8, 3, HockeyBoard.WHITE); fill(44, 5, 6, 1, LAMP); fill(78, 5, 6, 1, LAMP) }
-            fill(52, 9, 24, 2, HockeyBoard.DIM)
-            textCenter("GOAL!", 14, if (on) led else HockeyBoard.WHITE, 3)
+            // The rink going up, the goal light turning, and the word standing on the ice.
+            val kit = Art.kitOf(g.teamAbbrev)
+            Art.draw(this, "rinkroar", if (on) 0 else 1, 0, -12, kit)
+            Art.shade(this, .5f)
+            Art.beam(this, 19, 16, if (on) 0.12 else 2.6, .3, 120, LAMP, .8f)
+            Art.draw(this, "mlamp", if (on) 0 else 2, 1, 6, kit)
+            Art.draw(this, "tGOAL", 0, 38, 8, kit)
             stripes(c, 40)
         }
         val who = board().apply {
@@ -92,10 +93,10 @@ object LedScenes {
             stripText(scoreLine(game, g.awayScore, g.homeScore), HockeyBoard.WHITE, colors = c),
             stripText(lastName(g.scorer) + (g.scorerTotal?.let { " ($it)" } ?: ""), led, colors = c),
         )
-        // A special goal opens with its own moment: two beats of the hats, the slammed door, the
-        // empty net or the fireworks, from the full-screen animation.
+        // A special goal opens with its own moment: two beats of the hats, the power play, the
+        // empty net or the milestone, in pictures.
         if (special != null) {
-            val beats = listOf(12, 20).map { GoalMoments.build("lamp", g.teamAbbrev, null, null, it, special).crop(HockeyBoard.ROWS) }
+            val beats = GoalMoments.beats(special, g.teamAbbrev)
             val tag = when (special) {
                 is GoalSpecial.HatTrick -> if (special.goals == 3) "HAT TRICK!" else "${special.goals} GOALS!"
                 is GoalSpecial.PowerPlay -> "PP GOAL!"

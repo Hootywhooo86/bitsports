@@ -76,18 +76,28 @@ object PlayoffLeds {
         }
     }
 
-    /** The Final, big. */
+    /** The Final: the trophy under the lights with the two sweaters either side, then the score. */
     fun final(s: Series?, accent: Int): LedGrid {
-        val g = LedGrid(COLS, 30)
-        g.textCenter("STANLEY CUP FINAL", 2, accent)
+        val art = 56
+        val g = LedGrid(COLS, art + 34)
         val a = s?.top; val h = s?.bottom
+        val left = a?.let { Art.kitOf(it) }; val right = h?.let { Art.kitOf(it) }
+        val won = s?.winner?.let { Art.kitOf(it) }
+        Art.draw(g, if (won != null) "rinkroar" else "rink", 0, 0, -8, won ?: Art.kit(accent, 0xFF22283C.toInt()), bottom = art)
+        Art.shade(g, .58f, art)
+        for (k in -1..1) Art.beam(g, 64 + k * 40, -10, Math.toRadians(90.0 + k * 26), .17, 78, if (k == 0) 0xFFFFE9A8.toInt() else 0xFFBCD8FF.toInt(), .8f, art)
+        if (left != null) Art.draw(g, "jersey", 0, 2, 13, if (s.winner == h) Art.visitors else left, bottom = art)
+        if (right != null) Art.draw(g, "jersey", 0, 86, 13, if (s.winner == a) Art.visitors else right, flip = true, bottom = art)
+        Art.draw(g, "mcup", 0, 48, 12, won ?: Art.visitors, bottom = art)
+        g.fill(0, art, COLS, 1, PixelArt.GOLD)
+        g.textCenter("STANLEY CUP FINAL", art + 5, accent)
         if (a == null || h == null) {
-            g.textCenter("EAST V WEST", 16, DIM)
+            g.textCenter("EAST V WEST", art + 21, DIM)
             return g
         }
-        g.text(a, 4, 13, if (s.winner == h) DIM else TeamInk.of(a), 2)
-        g.textRight(h, COLS - 5, 13, if (s.winner == a) DIM else TeamInk.of(h), 2)
-        g.textCenter("${s.topWins}-${s.bottomWins}", 13, WHITE, 2)
+        g.text(a, 4, art + 17, if (s.winner == h) DIM else TeamInk.of(a), 2)
+        g.textRight(h, COLS - 5, art + 17, if (s.winner == a) DIM else TeamInk.of(h), 2)
+        g.textCenter("${s.topWins}-${s.bottomWins}", art + 17, WHITE, 2)
         return g
     }
 }

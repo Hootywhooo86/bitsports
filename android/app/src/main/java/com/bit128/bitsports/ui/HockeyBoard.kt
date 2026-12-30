@@ -46,7 +46,7 @@ object HockeyBoard {
 
     /** A quick in-game moment drawn over the zone for a couple of seconds. */
     data class Flash(val kind: Kind, val home: Boolean, val ink: Int, val id: Long) {
-        enum class Kind { SAVE, HIT }
+        enum class Kind { SAVE, HIT, FIGHT }
     }
 
     data class Input(
@@ -231,15 +231,14 @@ object HockeyBoard {
             Zone.Zamboni -> {
                 // It resurfaces left to right; the ice behind it is fresh and glints, and the
                 // scoreboard ahead of it is fogged over until it passes.
-                val span = COLS + Sprites.ZAMBONI_W
-                val x = (frame % span) - Sprites.ZAMBONI_W
+                val span = COLS + ZAMBONI
+                val x = (frame % span) - ZAMBONI
                 val fresh = (x + 4).coerceIn(0, COLS)
-                g.fill(0, 38, fresh, 2, 0xFF2E4A5C.toInt())
                 g.shape()
-                for (k in 0 until fresh step 9) if ((k / 9 + frame) % 5 == 0) g.put(k, 38, 0xFFDFF4FF.toInt())
-                g.sprite(Sprites.ZAMBONI, x, 32, mapOf('b' to i.accent, 'w' to ICE, 'd' to DIM, 't' to MUTED, 'i' to ICE))
+                for (yy in 38 until 42) for (k in 0 until fresh) g.put(k, yy, if ((k * 5 + yy * 3) % 23 == 0) 0xFFDFF4FF.toInt() else Art.mix(0xFF1D3850.toInt(), 0xFF5F93B8.toInt(), ((yy - 38) * 2 + (k + yy) % 2) / 8f))
+                Art.draw(g, "xzam", frame / 2, x, 30, Art.kitOf(i.homeColors, i.homeInk ?: led(i.homeColors)), top = 32)
                 val fog = 0xFF7F95A6.toInt()
-                for (yy in 0 until 31) for (xx in (x + Sprites.ZAMBONI_W + 2).coerceAtLeast(0) until COLS) {
+                for (yy in 0 until 31) for (xx in (x + ZAMBONI + 2).coerceAtLeast(0) until COLS) {
                     val v = g[xx, yy]
                     if (v != 0) g.cells[yy * COLS + xx] = HeatMap.blend(v, fog, 0.6f)
                 }
@@ -261,6 +260,8 @@ object HockeyBoard {
     }
 
     const val FLASH_FRAMES = 16
+    /** How wide the ice resurfacer is on the board. */
+    private const val ZAMBONI = 24
     private val flashStarts = HashMap<Long, Int>()
     /** The frame a flash first showed up on, so it plays from its start whenever it arrives. */
     @Synchronized private fun flashStart(f: Flash, frame: Int): Int = flashStarts.getOrPut(f.id) {
@@ -301,16 +302,6 @@ object HockeyBoard {
         if (left == null || left > 0) g.put(hx + 4, 37 + (frame % 3), SAND)
     }
 
-    private val MINI_GOALIE = arrayOf(
-        "..hhh..",
-        ".ggggg.",
-        "ggggggg",
-        ".ggggg.",
-        ".gg.gg.",
-        "gg...gg",
-        "kk...kk",
-    )
-
     private fun goaliePulled(g: LedGrid, z: Zone.GoaliePulled, frame: Int) {
         // EXTRA ATTACKER scrolls right to left; the goalie skates off the left edge to the bench.
         val msg = "${z.team} EXTRA ATTACKER"
@@ -318,9 +309,8 @@ object HockeyBoard {
         val span = COLS + w
         val x = COLS - 20 - (frame * 3) % span
         g.text(msg, x, 33, LIVE)
-        g.fill(0, 31, 16, 11, 0)
-        val gx = 8 - (frame % 24) / 2
-        g.sprite(MINI_GOALIE, gx, 33, mapOf('h' to WHITE, 'g' to z.ink, 'k' to MUTED))
+        g.fill(0, 31, 21, 11, 0)
+        Art.draw(g, "xgoalie", frame, 4 - (frame % 24), 30, Art.kit(z.ink, WHITE), flip = true, top = 31, bottom = 42)
     }
 
     private fun countdownZone(g: LedGrid, z: Zone.Countdown, frame: Int, rivalry: String?) {
@@ -354,25 +344,19 @@ object HockeyBoard {
         val side = if (f.home) COLS - 30 else 30
         when (f.kind) {
             Flash.Kind.SAVE -> {
-                // The glove snaps shut on the puck, and SAVE! flashes.
-                val open = age < 3
-                g.shape()
-                val gx = side - 5
-                if (open) {
-                    g.fill(gx, 32, 2, 8, f.ink); g.fill(gx + 8, 32, 2, 8, f.ink); g.fill(gx, 39, 10, 2, f.ink)
-                    g.fill(gx + 4 + (2 - age) * 3, 35, 2, 2, WHITE)
-                } else {
-                    g.fill(gx + 1, 33, 8, 7, f.ink); g.fill(gx + 3, 35, 4, 2, WHITE)
-                    if (age < 6) for ((dx, dy) in listOf(-3 to 33, 12 to 33, -3 to 41, 12 to 41)) g.put(gx + dx, dy, WARN)
-                }
+                // The goalie throws the glove up and robs him.
+                val gx = side - 10
+                Art.draw(g, "xsave", if (age < 3) 0 else 1, gx, 30, Art.kit(f.ink, WHITE), flip = f.home, top = 32, bottom = 43)
+                if (age < 3) { g.shape(); g.fill(if (f.home) gx - 4 + age * 2 else gx + 18 - age * 2, 35, 2, 2, WHITE) }
+                if (age in 3..6) { g.shape(); for ((dx, dy) in listOf(-1 to 32, 20 to 32, -1 to 41, 20 to 41)) g.put(gx + dx, dy, WARN) }
                 val t = "SAVE!"
                 val tx = if (f.home) side - 16 - PixelFont.width(t, 1) else side + 14
                 if (age % 4 < 3) g.text(t, tx, 33, WARN)
             }
-            Flash.Kind.HIT -> {
+            Flash.Kind.HIT, Flash.Kind.FIGHT -> {
                 // A puff of dust where the hit landed.
                 g.shape()
-                val t = "HIT!"
+                val t = if (f.kind == Flash.Kind.HIT) "HIT!" else "FIGHT!"
                 val tx = if (f.home) side - 14 - PixelFont.width(t) else side + 12
                 // Dust stays in the zone rows and off the word.
                 fun clear(px: Int, py: Int) = py in 33..41 && !(px in tx - 2..tx + PixelFont.width(t) + 1 && py in 31..41)

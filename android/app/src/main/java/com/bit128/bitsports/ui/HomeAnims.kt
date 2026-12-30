@@ -172,109 +172,6 @@ internal object ArenaInk {
 }
 
 /**
- * The crowd under the jumbotron, 128 x 8: two rows of fans in team colours and white. While
- * the game is on, camera flashes pop in the stands; every so often the crowd does the wave.
- * After the final, the seats thin out. Pure, so it's tested.
- */
-object Crowd {
-    const val COLS = 128
-    const val ROWS = 8
-    /** The wave goes round about once every [WAVE_EVERY] frames (at [PixelClock.SLOW], ~22 s). */
-    const val WAVE_EVERY = 90
-    private const val WAVE_WIDTH = 7
-
-    private val SKINS = intArrayOf(0xFFE8B48A.toInt(), 0xFFC68B5E.toInt(), 0xFF8D5A3B.toInt(), 0xFFF2CDA8.toInt())
-    private const val WHITE = 0xFFE6E6E6.toInt()
-    private const val GREY = 0xFF5A5A5A.toInt()
-    private const val FLASH = 0xFFFFFFFF.toInt()
-
-    /** Where the wave's crest is on [frame], or null when it isn't going round. */
-    fun waveAt(frame: Int): Int? {
-        val f = frame % WAVE_EVERY
-        val x = f * 4 - WAVE_WIDTH * 2
-        return x.takeIf { it < COLS + WAVE_WIDTH * 2 }
-    }
-
-    fun build(frame: Int, ink: Int, lights: HouseLights): LedGrid {
-        val g = LedGrid(COLS, ROWS)
-        val crest = if (lights == HouseLights.DIM) null else waveAt(frame)
-        // Back row first (heads at row 2), then the front row (heads at row 4) over it.
-        for ((row, head, offset) in listOf(Triple(0, 2, 2), Triple(1, 4, 0))) {
-            var x = offset
-            var seat = 0
-            while (x < COLS) {
-                val seed = row * 977 + seat * 131
-                seat++
-                // After the final, about half the seats have emptied.
-                if (lights == HouseLights.FINAL && PixelArt.rand(seed + 7) < 0.5f) { x += 4; continue }
-                val r = PixelArt.rand(seed)
-                val shirt = when { r < 0.5f -> ink; r < 0.72f -> WHITE; else -> GREY }
-                val skin = SKINS[(PixelArt.rand(seed + 3) * SKINS.size).toInt().coerceIn(0, SKINS.size - 1)]
-                // Standing for the wave: up to two rows, with arms in the air at the crest.
-                val lift = crest?.let { c -> val d = kotlin.math.abs(x - c); when { d < 3 -> 2; d < WAVE_WIDTH -> 1; else -> 0 } } ?: 0
-                val y = head - lift
-                val flash = lights == HouseLights.LIVE && PixelArt.rand(seed * 31 + frame * 7919) < 0.012f
-                g.shape()
-                for (yy in y + 1 until ROWS) { g.put(x, yy, ArenaInk.lit(shirt, lights)); g.put(x + 1, yy, ArenaInk.lit(shirt, lights)) }
-                g.put(x, y, if (flash) FLASH else ArenaInk.lit(skin, lights))
-                g.put(x + 1, y, if (flash) FLASH else ArenaInk.lit(skin, lights))
-                if (lift == 2) { g.put(x - 1, y - 1, ArenaInk.lit(skin, lights)); g.put(x + 2, y - 1, ArenaInk.lit(skin, lights)) }
-                x += 4
-            }
-        }
-        return g
-    }
-}
-
-/**
- * A Zamboni pass across a board, for days with nothing on: it drives left to right along the
- * bottom rows behind whatever is lit (words, the puck), laying fresh ice that fades as it sets.
- * One pass takes [PASS] frames, then the board rests for [REST]. Pure, so it's tested.
- */
-object ZamboniPass {
-    const val REST = 60
-    private const val BODY = 0xFFD9D9D9.toInt()
-    private const val WINDOW = 0xFF7FD4FF.toInt()
-    private const val TRIM = 0xFF4A4A4A.toInt()
-    private const val TYRE = 0xFF2A2A2A.toInt()
-    private const val FRESH = 0xFF2E5A78.toInt()
-
-    fun pass(cols: Int) = cols + Sprites.ZAMBONI_W
-    fun cycle(cols: Int) = pass(cols) + REST
-
-    fun overlay(board: LedGrid, frame: Int): LedGrid {
-        val cols = board.cols
-        val f = frame % cycle(cols)
-        val out = LedGrid(cols, board.rows)
-        System.arraycopy(board.cells, 0, out.cells, 0, board.cells.size)
-        val top = board.rows - Sprites.ZAMBONI.size
-        val zx = f - Sprites.ZAMBONI_W
-        // Fresh ice behind it, fading back to nothing over the rest.
-        val fade = if (f < pass(cols)) 1f else 1f - (f - pass(cols)).toFloat() / REST
-        // Once it has nearly set, the ice is gone (no almost-black bulbs left lit).
-        val iceTo = if (fade < 0.1f) 0 else (zx + 2).coerceAtMost(cols)
-        for (x in 0 until iceTo) for (y in board.rows - 2 until board.rows) {
-            if (out[x, y] != 0) continue
-            val sheen = if (PixelArt.rand(x * 17 + y * 3 + frame / 3) < 0.06f) 1f else 0.55f
-            out.put(x, y, ArenaInk.mix(0xFF000000.toInt(), FRESH, sheen * fade))
-        }
-        if (f < pass(cols)) {
-            val palette = mapOf('b' to BODY, 'w' to WINDOW, 'd' to TRIM, 't' to TYRE, 'i' to FRESH)
-            Sprites.ZAMBONI.forEachIndexed { r, line ->
-                line.forEachIndexed { c, ch ->
-                    val x = zx + c
-                    val y = top + r
-                    val v = palette[ch] ?: return@forEachIndexed
-                    // Behind the words and the puck: only where the board is dark.
-                    if (x in 0 until cols && board[x, y] == 0) out.put(x, y, v)
-                }
-            }
-        }
-        return out
-    }
-}
-
-/**
  * The home jumbotron: [HockeyBoard] on the shared frame clock, under the house lights (the
  * board's unlit bulbs take [lights]' tint through [LedBoard]'s unlit colour). Animates only
  * when something on it moves.
@@ -288,24 +185,6 @@ fun ArenaBoard(input: HockeyBoard.Input, lights: HouseLights, modifier: Modifier
     val frame = if (warming) fast else step + if (warmUp) WarmUp.FRAMES else 0
     val grid = remember(input, frame) { HockeyBoard.build(input, frame).let { if (warmUp) WarmUp.mask(it, frame) else it } }
     LedBoard(grid, modifier, unlit = androidx.compose.ui.graphics.Color(lights.unlit))
-}
-
-/** A message board (no game on) with the Zamboni doing its rounds behind the words. */
-@Composable
-fun ZamboniBoard(board: LedGrid, lights: HouseLights, modifier: Modifier = Modifier) {
-    val still = rememberReducedMotion()
-    val frame = rememberPixelFrame(PixelClock.STEP, running = !still)
-    val grid = remember(board, frame) { if (still) board else ZamboniPass.overlay(board, frame) }
-    LedBoard(grid, modifier, unlit = androidx.compose.ui.graphics.Color(lights.unlit))
-}
-
-/** The crowd strip under the jumbotron. */
-@Composable
-fun CrowdStrip(ink: Int, lights: HouseLights, modifier: Modifier = Modifier) {
-    val still = rememberReducedMotion()
-    val frame = rememberPixelFrame(PixelClock.SLOW, running = !still)
-    val grid = remember(frame, ink, lights) { Crowd.build(frame, ink, lights) }
-    LedBoard(grid, modifier, unlit = androidx.compose.ui.graphics.Color(0xFF000000))
 }
 
 /**

@@ -111,7 +111,11 @@ private fun Board(g: Game, x: GameExtras?, flash: HockeyBoard.Flash? = null, sto
     val hasScore = g.state.isLive || g.state.isOver
     CardBox {
         Column(Modifier.padding(10.dp)) {
-            HockeyLedBoard(HockeyBoard.input(g, LocalUi.current.accent.toInt(), records = x?.away?.record to x?.home?.record, stopped = stopped).copy(flash = flash))
+            val input = HockeyBoard.input(g, LocalUi.current.accent.toInt(), records = x?.away?.record to x?.home?.record, stopped = stopped)
+            HockeyLedBoard(input.copy(flash = flash))
+            Spacer(Modifier.height(6.dp))
+            // The same game, played out on the ice: big saves, hits and fights as they happen.
+            ArenaView(remember(input) { ArenaScene.of(input, HouseLights.of(g.state.isLive, g.state.isOver)) }, flash = flash)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TeamBlock(g.away.abbrev, x?.away, Modifier.weight(1f))

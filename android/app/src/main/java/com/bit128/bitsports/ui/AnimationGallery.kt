@@ -44,7 +44,12 @@ object Gallery {
         val finalGame = game(GameState.OFF, 3, 0, null, id = 2026030417, home = other)
         val final = FinalMoments.Info(finalGame, listOf("Connor McDavid", "Stuart Skinner", "Leon Draisaitl"), "Stuart Skinner", shutout = true, cup = true)
         val n = GoalMoments.FRAMES
+        val arena = ArenaScene.Scene(ArenaScene.Mode.RUSH, Art.kitOf(mine), Art.kitOf(other))
+        fun flash(kind: HockeyBoard.Flash.Kind) = HockeyBoard.Flash(kind, true, TeamInk.of(mine), 9_000_005)
         return listOf(
+            Entry("GOALS", "Goal light", n) { GoalMoments.build("lamp", mine, "Connor McDavid", 10, it) },
+            Entry("GOALS", "Team burst", n) { GoalMoments.build("burst", mine, "Connor McDavid", 10, it) },
+            Entry("GOALS", "Slapshot", n) { GoalMoments.build("puck", mine, "Connor McDavid", 10, it) },
             Entry("GOALS", "Shockwave", n) { GoalMoments.build("shockwave", mine, "Connor McDavid", 10, it, before = "2-2", after = "3-2") },
             Entry("GOALS", "Celly", n) { GoalMoments.build("celly", mine, "Connor McDavid", 10, it) },
             Entry("GOALS", "Net ripple", n) { GoalMoments.build("ripple", mine, "Connor McDavid", 10, it) },
@@ -58,6 +63,19 @@ object Gallery {
                 b.copy(flash = HockeyBoard.Flash(HockeyBoard.Flash.Kind.SAVE, true, TeamInk.of(other), 9_000_001)) }, it) },
             Entry("IN GAME", "Big hit", 18) { HockeyBoard.build(board(game(GameState.LIVE, 2, 2, mid, home = other)) { b ->
                 b.copy(flash = HockeyBoard.Flash(HockeyBoard.Flash.Kind.HIT, false, TeamInk.of(mine), 9_000_002)) }, it) },
+            Entry("IN GAME", "Fight", 18) { HockeyBoard.build(board(game(GameState.LIVE, 2, 2, mid, home = other)) { b ->
+                b.copy(flash = HockeyBoard.Flash(HockeyBoard.Flash.Kind.FIGHT, false, TeamInk.of(mine), 9_000_003)) }, it) },
+            Entry("ON THE ICE", "The rush", ArenaScene.RUSH * 2) { ArenaScene.build(arena, it) },
+            Entry("ON THE ICE", "Power-play rush", ArenaScene.RUSH) { ArenaScene.build(arena.copy(powerPlay = true), it) },
+            Entry("ON THE ICE", "Open net", ArenaScene.RUSH) { ArenaScene.build(arena.copy(pulled = false), it) },
+            Entry("ON THE ICE", "Overtime", ArenaScene.RUSH) { ArenaScene.build(arena.copy(overtime = true), it) },
+            Entry("ON THE ICE", "Robbed!", ArenaScene.PLAY) { ArenaScene.build(arena, 40 + it, flash(HockeyBoard.Flash.Kind.SAVE), it) },
+            Entry("ON THE ICE", "Laid out", ArenaScene.PLAY) { ArenaScene.build(arena, 40 + it, flash(HockeyBoard.Flash.Kind.HIT), it) },
+            Entry("ON THE ICE", "Drop the gloves", ArenaScene.PLAY) { ArenaScene.build(arena, 40 + it, flash(HockeyBoard.Flash.Kind.FIGHT), it) },
+            Entry("ON THE ICE", "Warm-up", 90) { ArenaScene.build(arena.copy(mode = ArenaScene.Mode.WARM_UP, lights = HouseLights.DIM), it) },
+            Entry("ON THE ICE", "Face-off", 40) { ArenaScene.build(arena.copy(mode = ArenaScene.Mode.FACE_OFF, lights = HouseLights.DIM), it) },
+            Entry("ON THE ICE", "Ice resurfacer", 180) { ArenaScene.build(arena.copy(mode = ArenaScene.Mode.MACHINE, lights = HouseLights.DIM), it) },
+            Entry("ON THE ICE", "They win", 40) { ArenaScene.build(arena.copy(mode = ArenaScene.Mode.WON, lights = HouseLights.FINAL), it) },
             Entry("IN GAME", "Heartbeat", 24) { HockeyBoard.build(board(game(GameState.LIVE, 3, 2, Clock(3, "REG", "00:38", false, true), home = other)), it) },
             Entry("IN GAME", "Odds swing", OddsMeter.SWING_FRAMES + 6) {
                 OddsMeter.board(mine, other, ai, hi, 0.61f, swingHist, true, it, 0.42f, it.coerceAtMost(OddsMeter.SWING_FRAMES)) },

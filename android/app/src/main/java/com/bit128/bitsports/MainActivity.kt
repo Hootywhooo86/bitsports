@@ -445,7 +445,7 @@ private fun Modifier.pixelButton(): Modifier = this.drawBehind {
     drawRect(BezelShade, Offset(size.width - px, 0f), Size(px, size.height))
 }
 
-private val NAV = listOf(Tab.HOME to "home", Tab.SPORTS to "sports", Tab.FANTASY to "fantasy", Tab.LOG to "ticket", Tab.SETTINGS to "settings")
+private val NAV = listOf(Tab.HOME to "icHome", Tab.SPORTS to "icSports", Tab.FANTASY to "icFantasy", Tab.LOG to "icLog", Tab.SETTINGS to "icSettings")
 
 @Composable
 private fun BottomNav(vm: BitsportsViewModel) {
@@ -453,6 +453,7 @@ private fun BottomNav(vm: BitsportsViewModel) {
     val plain = LocalUi.current.plainHeadings
     val feel = rememberFeel()
     val still = rememberReducedMotion()
+    val navKit = com.bit128.bitsports.ui.Art.kit(LocalUi.current.accent.toInt(), 0xFFE8ECF4.toInt())
     val index = NAV.indexOfFirst { it.first == vm.tab }.coerceAtLeast(0)
     // The cursor slides between tabs like a menu cursor: in hard steps, not a smooth glide.
     val pos by animateFloatAsState(
@@ -483,9 +484,9 @@ private fun BottomNav(vm: BitsportsViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Spacer(Modifier.height(11.dp))
-                    PixelIcon(icon, if (on) accent else Muted, 20.dp)
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(10.dp))
+                    com.bit128.bitsports.ui.ArtIcon(listOf(icon), navKit, 24.dp, grey = !on)
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         tab.name, color = if (on) TextInk else Muted, fontSize = 12.sp,
                         fontFamily = if (plain) FontFamily.Default else NavType,

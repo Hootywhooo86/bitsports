@@ -93,6 +93,8 @@ android/app/src/main/java/com/bit128/bitsports/
   ui/               # game screen (Game/Lineups/Plays/Stats), pixel kit:
                     # LedGrid + 5x7 LED font, HockeyBoard (the 128x44 jumbotron),
                     # PixelRink (128x54 rink), icons, jerseys, sprites (Zamboni)
+                    # Art, Arena, GoalMoments: the hockey art. Drawn by android/art (python3 bake.py,
+                    # then icon.py for the launcher icons) into resources/art/goalpix.art
   widget/           # team score, score + heat map, NHL scoreboard (128-LED board);
                     # WidgetTicker refreshes them every minute while a game is live
 ```

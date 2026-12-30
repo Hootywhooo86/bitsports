@@ -154,7 +154,8 @@ class SpacingTest {
 
     @Test fun jumbotronExtras() {
         val flashes = listOf(null, HockeyBoard.Flash(HockeyBoard.Flash.Kind.SAVE, true, HockeyBoard.WHITE, 1), HockeyBoard.Flash(HockeyBoard.Flash.Kind.SAVE, false, HockeyBoard.WHITE, 2),
-            HockeyBoard.Flash(HockeyBoard.Flash.Kind.HIT, true, HockeyBoard.WHITE, 3), HockeyBoard.Flash(HockeyBoard.Flash.Kind.HIT, false, HockeyBoard.WHITE, 4))
+            HockeyBoard.Flash(HockeyBoard.Flash.Kind.HIT, true, HockeyBoard.WHITE, 3), HockeyBoard.Flash(HockeyBoard.Flash.Kind.HIT, false, HockeyBoard.WHITE, 4),
+            HockeyBoard.Flash(HockeyBoard.Flash.Kind.FIGHT, true, HockeyBoard.WHITE, 5), HockeyBoard.Flash(HockeyBoard.Flash.Kind.FIGHT, false, HockeyBoard.WHITE, 6))
         val nows = listOf(start.minusSeconds(3500), start.minusSeconds(61), start.minusSeconds(5), start.plusSeconds(120))
         for (g in allGames().filterIndexed { i, _ -> i % 5 == 0 }) for (now in nows) for (fl in flashes) for (round in 0..4) for (frame in 0..44 step 3) {
             val i = HockeyBoard.input(g, HockeyBoard.WHITE, now, "12-10-3" to "8-2-1")
@@ -214,8 +215,8 @@ class SpacingTest {
         for (sp in specials) for (team in NhlTeams.all.map { it.abbrev }) for (f in 0 until GoalMoments.FRAMES + 6) {
             val g = GoalMoments.build("lamp", team, names[f % names.size], 47, f, sp)
             check("special $sp $team f$f", g)
-            check("special strip $sp $team f$f", g.crop(HockeyBoard.ROWS))
         }
+        for (sp in specials) for (team in NhlTeams.all.map { it.abbrev }) GoalMoments.beats(sp, team).forEachIndexed { i, g -> check("beat $sp $team $i", g) }
         assertTrue(failures.take(15).joinToString("\n"), failures.isEmpty())
     }
 

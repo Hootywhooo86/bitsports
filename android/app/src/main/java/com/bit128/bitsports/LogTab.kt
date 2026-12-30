@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -97,6 +98,7 @@ fun LogTab(vm: BitsportsViewModel) {
         if (vm.gameLog.isEmpty()) {
             item("empty") {
                 CardBox {
+                    Box(Modifier.padding(10.dp)) { com.bit128.bitsports.ui.EmptyArt(LocalUi.current.accent.toInt()) }
                     InfoLine("Keep every game you go to or watch. Add old ones above, or open any game and tap “I was there”. Your record, goals and rinks add up here.")
                 }
                 Spacer(Modifier.height(28.dp))
@@ -176,7 +178,7 @@ private fun RinkStamps(rinks: Set<String>) {
                             Modifier.weight(1f).clearAndSetSemantics { contentDescription = "${t.fullName} rink, ${if (been) "visited" else "not visited"}" },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Crest(if (been) teamColors(t.fullName) else Unlit to Card4, 28.dp)
+                            Box(Modifier.alpha(if (been) 1f else 0.3f)) { Crest(if (been) teamColors(t.fullName) else Muted to Card4, 28.dp) }
                             Spacer(Modifier.height(4.dp))
                             Text(t.abbrev, style = Type.Label, color = if (been) TextInk else Dim, letterSpacing = 0.sp, maxLines = 1)
                         }

@@ -36,9 +36,10 @@ import com.bit128.bitsports.sports.EspnGame
 import com.bit128.bitsports.sports.EspnState
 import com.bit128.bitsports.ui.HockeyBoard
 import com.bit128.bitsports.ui.ArenaBoard
-import com.bit128.bitsports.ui.CrowdStrip
+import com.bit128.bitsports.ui.ArenaScene
+import com.bit128.bitsports.ui.ArenaView
+import com.bit128.bitsports.ui.Art
 import com.bit128.bitsports.ui.HouseLights
-import com.bit128.bitsports.ui.ZamboniBoard
 import com.bit128.bitsports.ui.LedBoard
 import com.bit128.bitsports.ui.LedGrid
 import com.bit128.bitsports.ui.PixelButton
@@ -103,8 +104,8 @@ private fun HomeColumn(vm: BitsportsViewModel, nhl: List<Game>, other: List<Espn
 
 /**
  * The arena board: your lead game in LED dots. Live beats upcoming beats final. The house
- * lights follow the game (dim before puck drop, bright live, warm after the final), the crowd
- * fills the stands under it, and on a day with nothing on, the Zamboni does its rounds.
+ * lights follow the game (dim before puck drop, bright live, warm after the final), the building
+ * under it plays your game out, and on a day with nothing on, the ice gets resurfaced.
  */
 @Composable
 private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnGame>) {
@@ -118,11 +119,14 @@ private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
     val useOther = leadOther != null && (leadNhl == null || (leadOther.isLive && !leadNhl.state.isLive))
     val onClick: (() -> Unit)?
     val content: @Composable () -> Unit
-    var lights = HouseLights.DIM
+    // What's going on in the building under the board: nothing yet, just the ice being cleaned.
+    val mine = vm.followedAbbrevs().firstOrNull()
+    var scene = ArenaScene.Scene(ArenaScene.Mode.MACHINE, remember(mine, accent) { mine?.let { Art.kitOf(it) } ?: Art.kit(accent, 0xFF22283C.toInt()) }, Art.visitors, HouseLights.DIM)
     when {
         vm.teams.isEmpty() -> {
             content = { LedBoard(messageBoard("PICK YOUR", "TEAMS", "TAP HERE", accent), unlit = Color(HouseLights.DIM.unlit)) }
             onClick = { vm.tab = Tab.SETTINGS }
+            scene = scene.copy(mode = ArenaScene.Mode.WARM_UP)
         }
         useOther && leadOther != null -> {
             val g = leadOther
@@ -134,8 +138,8 @@ private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
                 clock = espnWhen(g).uppercase(), clockColor = if (g.isLive) HockeyBoard.LIVE else HockeyBoard.MUTED,
                 awaySub = g.away.record, homeSub = g.home.record, zone = HockeyBoard.Zone.None, progress = null, accent = accent,
             )
-            lights = HouseLights.of(g.isLive, g.isOver)
-            val l = lights
+            val l = HouseLights.of(g.isLive, g.isOver)
+            scene = remember(input, l) { ArenaScene.of(input, l) }
             content = { ArenaBoard(input, l) }
             onClick = { vm.sportsLeague = g.league.key; vm.tab = Tab.SPORTS }
         }
@@ -148,8 +152,8 @@ private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
             val input = HockeyBoard.input(g, accent, if (soon) now else minuteNow, records)
             // Game day, before puck drop: the board warms up bulb by bulb, once a session.
             val warm = remember(g.id) { !g.state.isLive && !g.state.isOver && vm.warmedUp.add(g.id) }
-            lights = HouseLights.of(g.state.isLive, g.state.isOver)
-            val l = lights
+            val l = HouseLights.of(g.state.isLive, g.state.isOver)
+            scene = remember(input, l) { ArenaScene.of(input, l) }
             content = { ArenaBoard(input, l, warmUp = warm) }
             onClick = { vm.openGame(g.id) }
         }
@@ -166,22 +170,17 @@ private fun Jumbotron(vm: BitsportsViewModel, nhl: List<Game>, other: List<EspnG
                     messageBoard("NO GAMES", "TODAY", "", accent)
                 }
             }
-            // No game today: the Zamboni resurfaces the ice behind the words.
-            content = { ZamboniBoard(board, HouseLights.DIM) }
+            // No game today: under the words, the ice gets resurfaced.
+            content = { LedBoard(board, unlit = Color(HouseLights.DIM.unlit)) }
             onClick = { vm.tab = Tab.SPORTS }
         }
-    }
-    val crowdInk = remember(vm.followedAbbrevs().firstOrNull(), accent) {
-        vm.followedAbbrevs().firstOrNull()?.let { com.bit128.bitsports.ui.TeamInk.of(it) } ?: accent
     }
     val tap = onClick?.let { go -> { feel.tap(); go() } }
     CardBox(if (tap != null) Modifier.clip(CardShape).clickable(onClick = tap) else Modifier) {
         Column(Modifier.padding(10.dp)) {
             content()
-            if (vm.teams.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                CrowdStrip(crowdInk, lights)
-            }
+            Spacer(Modifier.height(6.dp))
+            ArenaView(scene)
         }
     }
 }
@@ -221,17 +220,15 @@ fun messageBoard(top: String, mid: String, bottom: String, accent: Int): LedGrid
     val g = LedGrid(HockeyBoard.COLS, HockeyBoard.ROWS)
     g.textCenter(top, 4, accent)
     if (mid.isNotEmpty()) {
-        // Double size only if it clears the sticks in the corners (they reach 18 columns in).
-        val scale = if (PixelFont.width(mid, 2) <= HockeyBoard.COLS - 2 * 20) 2 else 1
+        // Double size only if it clears the players in the corners (they reach 20 columns in).
+        val scale = if (PixelFont.width(mid, 2) <= HockeyBoard.COLS - 2 * 24) 2 else 1
         g.textCenter(mid, if (scale == 2) 14 else 17, HockeyBoard.WHITE, scale)
     }
     if (bottom.isNotEmpty()) g.textCenter(bottom.uppercase().take(20), 32, HockeyBoard.MUTED)
-    // Crossed sticks in the corners: a shaft of diagonal pixels and a 3-pixel blade.
-    g.shape()
-    for (i in 0 until 10) {
-        g.put(4 + i, 4 + i, HockeyBoard.DIM); g.put(123 - i, 4 + i, HockeyBoard.DIM)
-    }
-    g.fill(13, 14, 4, 1, HockeyBoard.MUTED); g.fill(111, 14, 4, 1, HockeyBoard.MUTED)
+    // A skater and a goalie keep the corners, in your colour.
+    val kit = com.bit128.bitsports.ui.Art.kit(accent, 0xFF22283C.toInt())
+    com.bit128.bitsports.ui.Art.draw(g, "tskate", 0, 0, 0, kit, bottom = 30)
+    com.bit128.bitsports.ui.Art.draw(g, "tgoalie", 0, 106, 0, kit, bottom = 30)
     g.sprite(com.bit128.bitsports.ui.Sprites.PUCK, 62, 40, mapOf('k' to HockeyBoard.MUTED))
     return g
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -432,45 +433,24 @@ fun IconLabel(icon: String, text: String, color: Color = Muted, iconAfter: Boole
     }
 }
 
-/**
- * The loading animation: a pixel puck sliding back and forth along a strip of ice, a Zamboni
- * sweep of freshly cleaned ice behind it. Cells are whole screen pixels.
- */
+/** Something's loading: a skater in your colour, striding flat out over ice that slides by under him. */
 @Composable
 fun PuckSweep(modifier: Modifier = Modifier, color: Color = Color(LocalUi.current.accent)) {
-    val tr = rememberInfiniteTransition(label = "sweep")
-    val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "puck")
-    Canvas(modifier.size(width = 56.dp, height = 14.dp)) {
-        val cell = (2.dp.toPx()).roundToInt().coerceAtLeast(1).toFloat()
-        val cols = (size.width / cell).toInt()
-        val rows = (size.height / cell).toInt()
-        val ox = ((size.width - cols * cell) / 2).toInt().toFloat()
-        val oy = ((size.height - rows * cell) / 2).toInt().toFloat()
-        fun cellAt(x: Int, y: Int, c: Color) = drawRect(c, Offset(ox + x * cell, oy + y * cell), Size(cell, cell))
-        val puckW = 4
-        val span = cols - puckW
-        // Ping-pong across the ice, one whole cell per step.
-        val step = (t * span * 2).toInt()
-        val forward = step < span
-        val px = if (forward) step else span * 2 - step
-        val ice = rows - 1
-        // The ice: dashed, and freshly swept (brighter) where the puck has just been.
-        for (x in 0 until cols) {
-            val swept = if (forward) x < px else x >= px + puckW
-            cellAt(x, ice, if (swept) Line2 else if (x % 2 == 0) Line else Color.Transparent)
-        }
-        // A short trail of fading cells behind the puck.
-        for (k in 1..3) {
-            val tx = if (forward) px - k else px + puckW - 1 + k
-            if (tx in 0 until cols) cellAt(tx, ice - 2, color.copy(alpha = 0.6f / k))
-        }
-        // The puck: 4x2 with a lit top edge.
-        val py = ice - 3
-        for (x in 0 until puckW) {
-            cellAt(px + x, py, if (x == 0 || x == puckW - 1) TextInk.copy(alpha = 0.7f) else TextInk)
-            cellAt(px + x, py + 1, Muted)
-        }
-    }
+    val still = rememberReducedMotion()
+    val frame = rememberPixelFrame(PixelClock.FAST, running = !still)
+    val kit = remember(color) { Art.kit(color.toArgb(), 0xFF22283C.toInt()) }
+    val grid = remember(frame, kit) { loadingSkater(frame, kit) }
+    Box(modifier.width(56.dp)) { ArtImage(grid) }
+}
+
+internal fun loadingSkater(f: Int, kit: Art.Kit): LedGrid {
+    val g = LedGrid(60, 48)
+    g.shape()
+    // Marks in the ice going past, and a line of light under his blades.
+    for (x in 0 until 60) { g.put(x, 46, 0xFF3A5A78.toInt()); if (Math.floorMod(x + f * 3, 15) < 6) g.put(x, 47, 0xFF8FC0E4.toInt()) }
+    for (i in 0 until 9) { val x = Math.floorMod(i * 23 - f * 4, 72) - 6; for (k in 0..4) g.put(x + k, 10 + i * 4, 0xFF2A3850.toInt()) }
+    Art.draw(g, "mskate", f / 2, 0, 0, kit)
+    return g
 }
 
 /** A loading line: the puck sweep and what's on its way. [inset] pads it like a line in a card. */

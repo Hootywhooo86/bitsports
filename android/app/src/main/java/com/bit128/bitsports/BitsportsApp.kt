@@ -8,5 +8,7 @@ class BitsportsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         TeamInk.init(this)
+        // Unpack the art off the main thread, so the first picture is ready when it's wanted.
+        Thread({ com.bit128.bitsports.ui.Art.warmUp() }, "art").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 }

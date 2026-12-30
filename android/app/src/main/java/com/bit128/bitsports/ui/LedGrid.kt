@@ -111,19 +111,6 @@ class LedGrid(val cols: Int, val rows: Int) {
 }
 
 object Sprites {
-    /** The intermission Zamboni, 18x8, driving right. b = body, w = window, d = dark trim, t = tyre, i = fresh ice. */
-    val ZAMBONI = arrayOf(
-        "......wwww........",
-        "......w..w........",
-        "..bbbbbbbbbbbbbb..",
-        "..bbbbbbbbbbbbbbb.",
-        "..bbbddddddddbbbbb",
-        "..bbbbbbbbbbbbbbbb",
-        "iiiittiiiiiiittiii",
-        "iiiittiiiiiiittiii",
-    )
-    const val ZAMBONI_W = 18
-
     /** A puck, 4x2. */
     val PUCK = arrayOf(".kk.", "kkkk")
 }
